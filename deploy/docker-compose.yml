@@ -56,7 +56,8 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=traefik-proxy
-      - traefik.http.routers.meshhub.rule=Host(`hub.meshmonitoring.com`) || Host(`meshhub.meshmonitoring.com`)
+      - traefik.http.routers.meshhub.rule=(Host(`hub.meshmonitoring.com`) || Host(`meshhub.meshmonitoring.com`)) && !PathPrefix(`/assets/`) && !PathPrefix(`/stats/`)
+      - traefik.http.routers.meshhub.priority=500
       - traefik.http.routers.meshhub.entrypoints=websecure
       - traefik.http.routers.meshhub.tls=true
       - traefik.http.routers.meshhub.tls.certresolver=letsencrypt
