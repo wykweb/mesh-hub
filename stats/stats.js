@@ -1,27 +1,45 @@
-// meshhub-stats: records broker health every minute from MeshDash /health
-// and a TCP connect test, keeps 48 h, serves /stats/brokers.json
+// meshhub-stats: small public feeds for the Mesh Monitoring Hub and its embeddable widgets.
+// Everything here is read-only and public. Broker addresses, logins and internal hosts come
+// from the container's environment on the server, never from this repo.
+//
+//   /stats/brokers.json   broker health every minute (MeshDash /health + TCP connect time), 48 h
+//   /stats/chat.json      latest mesh chat (YYC, Canadaverse, USA) from MeshDash, muted senders already removed
+//   /stats/glance.json    per network: nodes online/heard, gateways, packets per hour (24 h), top talkers
+//   /stats/status.json    up/down and 24 h uptime for every site on the hub
+//   /stats/meshcore.json  YYC MeshCore repeaters, companions and rooms (from the YYC Krabs Lagoon snapshot)
+//   /stats/meshrf.json    latest packets the Mesh RF Gateway put on air (its public history page)
 const http = require('http'), net = require('net'), fs = require('fs');
-const FILE = '/data/brokers.json', KEEP = 2880;
-const NETS = [
-  { k: 'yyc', key: 'YYC', host: process.env.YYC_HOST, port: +process.env.YYC_PORT },
-  { k: 'cv', key: 'Canadaverse', host: process.env.CV_HOST, port: +process.env.CV_PORT },
-  { k: 'us', key: 'USA Mesh', host: process.env.US_HOST, port: +process.env.US_PORT },
-];
-let st = { points: [], prev: null, now: {} };
-try { st = JSON.parse(fs.readFileSync(FILE + '.state', 'utf8')); } catch (e) {}
-let out = '{}';
+const DATA = '/data';
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+const env = process.env;
 
-function health() {
+function get(url, { timeout = 10000, json = true, maxBytes = 64e6 } = {}) {
   return new Promise((res, rej) => {
-    const rq = http.get(process.env.MD + '/health', r => {
-      let b = ''; r.on('data', d => b += d);
-      r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { rej(e); } });
-    });
-    rq.on('error', rej);
-    rq.setTimeout(10000, () => rq.destroy(new Error('timeout')));
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
+    fetch(url, { signal: ctl.signal, headers: { 'user-agent': 'Mozilla/5.0 (meshhub-stats; +https://hub.meshmonitoring.com)' } })
+      .then(async r => {
+        const len = +r.headers.get('content-length') || 0;
+        if (len > maxBytes) throw new Error('too large');
+        const body = json ? await r.json() : await r.text();
+        clearTimeout(t); res({ status: r.status, body });
+      })
+      .catch(e => { clearTimeout(t); rej(e); });
   });
 }
+const loadState = (f, d) => { try { return JSON.parse(fs.readFileSync(`${DATA}/${f}`, 'utf8')); } catch (e) { return d; } };
+const saveState = (f, v) => { try { fs.writeFileSync(`${DATA}/${f}.tmp`, JSON.stringify(v)); fs.renameSync(`${DATA}/${f}.tmp`, `${DATA}/${f}`); } catch (e) { log('save failed', f, e.message); } };
+const feeds = {};                       // name -> JSON string served at /stats/<name>.json
+const publish = (name, obj) => { feeds[name] = JSON.stringify(obj); };
+const sec = ms => Math.round(ms / 1000);
+
+/* ---------------- brokers (unchanged behaviour) ---------------- */
+const KEEP = 2880;
+const NETS = [
+  { k: 'yyc', key: 'YYC', host: env.YYC_HOST, port: +env.YYC_PORT },
+  { k: 'cv', key: 'Canadaverse', host: env.CV_HOST, port: +env.CV_PORT },
+  { k: 'us', key: 'USA Mesh', host: env.US_HOST, port: +env.US_PORT },
+];
+let bst = loadState('brokers.json.state', { points: [], prev: null, now: {} });
 function connectMs(host, port) {
   return new Promise(r => {
     if (!host) return r(null);
@@ -32,13 +50,12 @@ function connectMs(host, port) {
     s.on('error', () => done(null));
   });
 }
-async function tick() {
+async function brokers() {
   const now = Date.now();
   let h = null;
-  try { h = await health(); } catch (e) { log('health failed', e.message); }
+  try { h = (await get(env.MD + '/health')).body; } catch (e) { log('health failed', e.message); }
   const lat = await Promise.all(NETS.map(n => connectMs(n.host, n.port)));
-  const row = [Math.round(now / 1000)], prev = st.prev, cur = { t: now };
-  const nowOut = {};
+  const row = [sec(now)], prev = bst.prev, cur = { t: now }, nowOut = {};
   NETS.forEach((n, i) => {
     const rec = h && h.received ? h.received[n.key] : undefined;
     cur[n.k] = rec;
@@ -54,22 +71,186 @@ async function tick() {
       disconnects24h: h && h.disconnects24h ? h.disconnects24h[n.key] ?? null : null,
     };
   });
-  st.prev = cur;
-  st.points.push(row);
-  if (st.points.length > KEEP) st.points.splice(0, st.points.length - KEEP);
-  st.now = nowOut;
-  out = JSON.stringify({ updated: Math.round(now / 1000), source: h ? 'ok' : 'meshdash unreachable',
+  bst.prev = cur;
+  bst.points.push(row);
+  if (bst.points.length > KEEP) bst.points.splice(0, bst.points.length - KEEP);
+  bst.now = nowOut;
+  publish('brokers', { updated: sec(now), source: h ? 'ok' : 'meshdash unreachable',
     cols: ['t', 'yyc_mpm', 'yyc_up', 'yyc_ms', 'cv_mpm', 'cv_up', 'cv_ms', 'us_mpm', 'us_up', 'us_ms'],
-    now: nowOut, points: st.points });
-  try { fs.writeFileSync(FILE + '.tmp', JSON.stringify(st)); fs.renameSync(FILE + '.tmp', FILE + '.state'); }
-  catch (e) { log('save failed', e.message); }
+    now: nowOut, points: bst.points });
+  saveState('brokers.json.state', bst);
 }
+
+/* ---------------- MeshDash: chat, glance, top talkers ---------------- */
+// Hourly buckets built from MeshDash's rolling event list (it only holds the last few minutes).
+// Map reports (port 73) are left out of talker counts: one US node floods them.
+const MD_NETS = ['YYC', 'Canadaverse', 'USA Mesh'];
+const HOUR = 3600000;
+let mst = loadState('meshdash.state', { lastEvent: 0, hours: {} });   // hours[hourStart] = { pk: {net: n}, by: {net: {num: n}} }
+const nodeName = n => (n && (n.long || n.short || n.id)) || null;
+async function meshdash() {
+  let s;
+  try { s = (await get(env.MD + '/api/state', { timeout: 45000 })).body; }
+  catch (e) { log('meshdash state failed', e.message); return; }
+  const now = Date.now();
+  const byNum = new Map();
+  for (const n of s.nodes || []) byNum.set(n.num, n);
+
+  // fold new events into hourly buckets
+  let newest = mst.lastEvent;
+  for (const ev of s.events || []) {
+    const [t, from, port, netName] = ev;
+    if (t <= mst.lastEvent || !MD_NETS.includes(netName)) continue;
+    if (t > newest) newest = t;
+    const hk = Math.floor(t / HOUR) * HOUR;
+    const b = mst.hours[hk] || (mst.hours[hk] = { pk: {}, by: {} });
+    b.pk[netName] = (b.pk[netName] || 0) + 1;
+    if (port !== 73 && from) {
+      const m = b.by[netName] || (b.by[netName] = {});
+      m[from] = (m[from] || 0) + 1;
+    }
+  }
+  mst.lastEvent = newest;
+  const cutoff = Math.floor((now - 24 * HOUR) / HOUR) * HOUR;
+  for (const k of Object.keys(mst.hours)) if (+k < cutoff) delete mst.hours[k];
+
+  // chat: newest 150, names resolved, nothing else about the sender
+  const chat = (s.chat || []).filter(c => MD_NETS.includes(c.net)).slice(-150).map(c => {
+    const n = byNum.get(c.from);
+    return { t: sec(c.t), net: c.net, chan: c.chan, from: nodeName(n) || ('!' + (c.from >>> 0).toString(16).padStart(8, '0')), short: n && n.short || null, text: c.text };
+  });
+  publish('chat', { updated: sec(now), nets: MD_NETS, messages: chat });
+
+  // glance per network
+  const hourKeys = [];
+  for (let k = cutoff + HOUR; k <= Math.floor(now / HOUR) * HOUR; k += HOUR) hourKeys.push(k);
+  const glance = {};
+  for (const netName of MD_NETS) {
+    let online = 0, heard = 0, gws = 0;
+    for (const n of s.nodes || []) {
+      if (!n.nets || !n.nets.includes(netName) || !n.last) continue;
+      const age = now - n.last;
+      if (age < 24 * HOUR) heard++;
+      if (age < 6 * HOUR) { online++; if (n.gw) gws++; }
+    }
+    const perHour = hourKeys.map(k => (mst.hours[k] && mst.hours[k].pk[netName]) || 0);
+    const tally = {};
+    for (const k of hourKeys) {
+      const m = mst.hours[k] && mst.hours[k].by[netName];
+      if (m) for (const [num, c] of Object.entries(m)) tally[num] = (tally[num] || 0) + c;
+    }
+    const top = Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([num, count]) => {
+      const n = byNum.get(+num);
+      return { name: nodeName(n) || ('!' + (+num >>> 0).toString(16).padStart(8, '0')), short: n && n.short || null, count, last: n && n.last ? sec(n.last) : null };
+    });
+    const chat24 = (s.chat || []).filter(c => c.net === netName && now - c.t < 24 * HOUR).length;
+    glance[netName] = { online6h: online, heard24h: heard, gateways6h: gws, chat24h: chat24,
+      packetsLastHour: perHour[perHour.length - 1] || 0, hours: hourKeys.map(sec), packetsPerHour: perHour, topTalkers24h: top };
+  }
+  const historyHours = Math.min(24, Math.max(0, Math.round((now - (Math.min(...Object.keys(mst.hours).map(Number)) || now)) / HOUR)));
+  publish('glance', { updated: sec(now), historyHours, note: 'Packets and talkers are counted by the hub from MeshDash, starting when the hub began collecting.', nets: glance });
+  saveState('meshdash.state', mst);
+}
+
+/* ---------------- site status for every hub site ---------------- */
+// The site list is read from the hub page itself, so adding a site there adds it here.
+let sst = loadState('status.state', { sites: {} });       // id -> { bits: [1/0 per minute, 24 h], ms, code, t }
+let siteList = [];
+async function readSites() {
+  try {
+    const html = (await get(env.HUB_PAGE || 'http://meshhub/', { json: false })).body;
+    const block = html.slice(html.indexOf('const S=['), html.indexOf('];', html.indexOf('const S=[')));
+    const list = [];
+    for (const m of block.matchAll(/\{id:'([^']+)'[^\n]*?name:'([^']*)'[^\n]*?url:'([^']+)'[^\n]*\}/g))
+      list.push({ id: m[1], name: m[2], url: m[3], paused: /paused:1/.test(m[0]), lock: /lock:1/.test(m[0]) });
+    if (list.length) siteList = list;
+  } catch (e) { log('site list failed', e.message); }
+}
+async function checkOne(s) {
+  // Only the response headers are needed: the body is cancelled so big pages aren't downloaded.
+  // A sign-in answer (401/403) still means the site is up; 404 means nothing is behind the
+  // hostname (Traefik's answer for a paused container); 5xx and timeouts mean down.
+  const t = Date.now(), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(s.url, { signal: ctl.signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (meshhub-stats; +https://hub.meshmonitoring.com)' } });
+    const ms = Date.now() - t;
+    try { await r.body?.cancel(); } catch (e) {}
+    clearTimeout(timer);
+    return { up: r.status < 400 || r.status === 401 || r.status === 403 ? 1 : 0, code: r.status, ms };
+  } catch (e) { clearTimeout(timer); return { up: 0, code: null, ms: null }; }
+}
+async function status() {
+  if (!siteList.length) await readSites();
+  const now = Date.now();
+  const results = await Promise.all(siteList.map(checkOne));
+  const out = [];
+  siteList.forEach((s, i) => {
+    const r = results[i], rec = sst.sites[s.id] || (sst.sites[s.id] = { bits: [] });
+    rec.bits.push(r.up); if (rec.bits.length > 1440) rec.bits.splice(0, rec.bits.length - 1440);
+    Object.assign(rec, { code: r.code, ms: r.ms, t: sec(now) });
+    if (r.up) rec.lastUp = sec(now);
+    const up24 = rec.bits.reduce((a, b) => a + b, 0) / rec.bits.length;
+    out.push({ id: s.id, name: s.name, url: s.url, paused: s.paused, signIn: s.lock,
+      state: r.up ? 'up' : (s.paused ? 'paused' : 'down'), code: r.code, ms: r.ms,
+      uptime24h: Math.round(up24 * 1000) / 10, minutes: rec.bits.length, lastUp: rec.lastUp || null });
+  });
+  for (const id of Object.keys(sst.sites)) if (!siteList.find(s => s.id === id)) delete sst.sites[id];
+  publish('status', { updated: sec(now), up: out.filter(o => o.state === 'up').length, total: out.length, sites: out });
+  saveState('status.state', sst);
+}
+
+/* ---------------- MeshCore YYC from the Krabs Lagoon snapshot ---------------- */
+async function meshcore() {
+  let s;
+  try { s = (await get(env.KRABS_SNAPSHOT || 'http://krabsyyc/data/snapshot.json')).body; }
+  catch (e) { log('meshcore snapshot failed', e.message); return; }
+  const now = Date.now(), roles = ['repeater', 'companion', 'room'];
+  const count = (ms) => Object.fromEntries(roles.map(r => [r, (s.nodes || []).filter(n => n.role === r && now - n.lastSeen < ms).length]));
+  const recent = (s.nodes || []).filter(n => n.lastSeen).sort((a, b) => b.lastSeen - a.lastSeen).slice(0, 12)
+    .map(n => ({ name: n.name, role: n.role, observer: !!n.observer, lastSeen: sec(n.lastSeen) }));
+  publish('meshcore', { updated: sec(now), region: 'YYC', snapshotAt: sec(s.generatedAt || now),
+    lastHour: count(HOUR), last24h: count(24 * HOUR), last7d: count(7 * 24 * HOUR), total: (s.nodes || []).length,
+    observers24h: (s.nodes || []).filter(n => n.observer && now - n.lastSeen < 24 * HOUR).length,
+    links: (s.links || []).length, stats: s.stats || null, recent });
+}
+
+/* ---------------- Mesh RF Gateway public history ---------------- */
+// The history page lists times in the Pi's local time (Alberta, UTC-6 all year).
+const unesc = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+async function meshrf() {
+  let html;
+  try { html = (await get(env.MESHRF_HISTORY || 'https://meshrf.meshmonitoring.com/history', { json: false, timeout: 20000 })).body; }
+  catch (e) { log('meshrf failed', e.message); return; }
+  const tbody = html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>'));
+  const rows = [];
+  for (const m of tbody.matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
+    const td = [...m[1].matchAll(/<td>([\s\S]*?)<\/td>/g)].map(x => unesc(x[1]));
+    if (td.length < 6) continue;
+    const [time, outcome, chan, sender, , text] = td;
+    const t = Date.parse(time.replace(' ', 'T') + '-06:00');
+    rows.push({ t: isNaN(t) ? null : sec(t), outcome, chan: chan.replace(/\s/g, ''), from: sender, text, data: /^FRW\d /.test(text) });
+  }
+  const injected = rows.filter(r => r.outcome === 'injected');
+  const now = Date.now();
+  publish('meshrf', { updated: sec(now), shownOnPage: rows.length,
+    injectedLastHour: injected.filter(r => r.t && now / 1000 - r.t < 3600).length,
+    latest: injected.slice(0, 40) });
+}
+
+/* ---------------- server and schedule ---------------- */
 http.createServer((req, res) => {
-  if (req.url.split('?')[0] === '/stats/brokers.json') {
+  const m = req.url.split('?')[0].match(/^\/stats\/([a-z]+)\.json$/);
+  if (m && feeds[m[1]]) {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
-    return res.end(out);
+    return res.end(feeds[m[1]]);
   }
   res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found');
 }).listen(8080, () => log('listening'));
-tick();
-setInterval(tick, 60000);
+
+const every = (fn, ms, name) => { let busy = false; const run = async () => { if (busy) return; busy = true; try { await fn(); } catch (e) { log(name, 'error', e.message); } busy = false; }; run(); setInterval(run, ms); };
+every(brokers, 60000, 'brokers');
+every(status, 60000, 'status');
+every(meshrf, 60000, 'meshrf');
+every(meshdash, 120000, 'meshdash');
+every(meshcore, 120000, 'meshcore');
+setInterval(readSites, 30 * 60000);

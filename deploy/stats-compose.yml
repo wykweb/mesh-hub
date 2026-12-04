@@ -1,0 +1,45 @@
+# Mesh Monitoring Hub stats collector - serves /stats/*.json on hub.meshmonitoring.com
+# Downloads stats/stats.js from this repo when it starts (restart the project to update it).
+# YYC_HOST and YYC_PORT are set in the project's environment on the server, not here.
+name: meshhub-stats
+
+services:
+  stats:
+    image: node:22-alpine
+    container_name: meshhub-stats
+    restart: unless-stopped
+    environment:
+      - MD=http://meshdash:8080
+      - YYC_HOST=${YYC_HOST}
+      - YYC_PORT=${YYC_PORT}
+      - CV_HOST=mqtt.mt.gt
+      - CV_PORT=1883
+      - US_HOST=mqtt.meshtastic.org
+      - US_PORT=1883
+      - HUB_PAGE=http://meshhub/
+      - KRABS_SNAPSHOT=http://krabsyyc/data/snapshot.json
+      - TZ=America/Edmonton
+    command:
+      - sh
+      - -c
+      - |
+        node -e "fetch('https://raw.githubusercontent.com/wykweb/mesh-hub/main/stats/stats.js?'+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>require('fs').writeFileSync('/app.js',t)).catch(e=>{console.error('download failed',e.message);process.exit(1)})" || exit 1
+        exec node --max-old-space-size=320 /app.js
+    volumes:
+      - /docker/meshhub-stats/data:/data
+    mem_limit: 384m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-proxy
+      - traefik.http.routers.meshhub-stats.rule=(Host(`hub.meshmonitoring.com`) || Host(`meshhub.meshmonitoring.com`)) && PathPrefix(`/stats/`)
+      - traefik.http.routers.meshhub-stats.priority=200
+      - traefik.http.routers.meshhub-stats.entrypoints=websecure
+      - traefik.http.routers.meshhub-stats.tls=true
+      - traefik.http.routers.meshhub-stats.tls.certresolver=letsencrypt
+      - traefik.http.services.meshhub-stats.loadbalancer.server.port=8080
+    networks:
+      - traefik-proxy
+
+networks:
+  traefik-proxy:
+    external: true
