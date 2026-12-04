@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embed widgets · Mesh Monitoring Hub</title>
+<link rel="icon" type="image/webp" href="/assets/fav.webp">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f4,#0a1412);--card:light-dark(#fff,#11201d);--ink:light-dark(#0f1f1c,#e6efec);--mute:light-dark(#53665f,#93a8a1);--line:light-dark(#d6e0dc,#22352f);--band:#0d3b36;--acc:#ff6a3d}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.wrap{max-width:1180px;margin:0 auto}
+header{background:var(--band);color:#eaf4f0}header .wrap{display:flex;gap:20px;align-items:center}
+header img{width:84px;height:84px;border-radius:50%;box-shadow:0 0 0 4px var(--acc)}
+header h1{font-size:clamp(30px,4.5vw,46px)}header p{margin:8px 0 0;color:#b9d0c8;max-width:62ch}header a{color:#fff}
+.w{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;margin-top:18px}
+.w.full{grid-template-columns:minmax(0,1fr)}.w.full .opts{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}.w.full .opts pre,.w.full .opts .copy{grid-column:1/-1}
+@media(max-width:860px){.w{grid-template-columns:minmax(0,1fr)}}
+section+section{border-top:1px solid var(--line)}h2{font-size:30px}.sub{color:var(--mute);margin:6px 0 0;max-width:70ch}
+.prev{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}.prev iframe{width:100%;border:0;display:block}
+.opts{display:grid;gap:12px;align-content:start}
+.opt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.opt>b{width:100%;font-size:14px;color:var(--mute);font-weight:600}
+.opt label{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:20px;background:var(--card);cursor:pointer;font-weight:500}
+.opt input[type=number]{width:110px;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink);font:inherit}
+pre{margin:0;background:#0b1513;color:#cfe8de;border-radius:12px;padding:14px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.copy{height:42px;padding:0 18px;border:0;border-radius:10px;background:var(--band);color:#fff;font:600 15px Barlow,sans-serif;cursor:pointer;justify-self:start}
+.copy:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+ul{margin:8px 0 0;padding-left:20px;color:var(--mute)}li{margin:4px 0}
+</style></head><body>
+<style>
+html{scroll-padding-top:70px}
+nav.top{position:sticky;top:0;z-index:60;background:#08221f;color:#eaf4f0;border-bottom:1px solid #1d3d37;padding:0 max(5vw,16px)}
+nav.top .in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:18px;min-height:58px}
+nav.top .brand{display:flex;align-items:center;gap:10px;font:700 19px "Barlow Semi Condensed",Barlow,sans-serif;color:#fff;text-decoration:none;white-space:nowrap}
+nav.top .brand img{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px #ff6a3d}
+nav.top .links{display:flex;gap:2px;overflow-x:auto;margin-left:auto;scrollbar-width:none}
+nav.top .links::-webkit-scrollbar{display:none}
+nav.top .links a{color:#cfe3dc;text-decoration:none;padding:9px 12px;border-radius:8px;white-space:nowrap;font:500 15px Barlow,sans-serif}
+nav.top .links a:hover{background:#ffffff17;color:#fff}
+nav.top .links a[aria-current]{background:#ff6a3d;color:#1d0c05;font-weight:600}
+nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
+@media(max-width:760px){nav.top .in{flex-wrap:wrap;gap:2px;padding:8px 0 6px}nav.top .links{margin-left:-12px;width:calc(100% + 12px)}html{scroll-padding-top:110px}}
+</style>
+<nav class="top" aria-label="Main menu"><div class="in"><a class="brand" href="/"><img src="/assets/logo.webp" alt="">Mesh Monitoring Hub</a><div class="links"><a href="/#map">Signal map</a><a href="/#brokers">Brokers</a><a href="/#sites">All sites</a><a href="/#wall">Live wall</a><a href="/embed/" aria-current="page">Embed widgets</a><a href="https://meshmonitoring.com/" target="_blank" rel="noopener">meshmonitoring.com ↗</a></div></div></nav>
+<header class="band"><div class="wrap"><img src="/assets/logo.webp" alt="Mesh Monitoring logo"><div>
+<h1>Embed widgets</h1><p>Put the live MQTT broker panel, the signal map, a Lagoon, the Chat Room or the Carto map on any website. Pick the options, copy the code, paste it into the page. The widgets update by themselves.</p></div></div></header>
+
+<section class="band"><div class="wrap">
+<h2>MQTT broker health</h2><p class="sub">Messages per minute, connection status and connect time for the YYC, Canadaverse and main Meshtastic brokers, with a 6, 24 or 48-hour graph.</p>
+<div class="w"><div class="prev"><iframe id="pb" title="Preview: MQTT broker health" style="height:470px"></iframe></div>
+<div class="opts" data-w="brokers">
+<div class="opt"><b>Brokers</b><label><input type="checkbox" name="br" value="yyc" checked> YYC</label><label><input type="checkbox" name="br" value="cv" checked> Canadaverse</label><label><input type="checkbox" name="br" value="us" checked> Main (US)</label></div>
+<div class="opt"><b>Start range</b><label><input type="radio" name="range" value="6"> 6 h</label><label><input type="radio" name="range" value="24" checked> 24 h</label><label><input type="radio" name="range" value="48"> 48 h</label></div>
+<div class="opt"><b>Look</b><label><input type="radio" name="theme" value="" checked> Dark</label><label><input type="radio" name="theme" value="light"> Light</label><label><input type="checkbox" name="bg" value="none"> Transparent</label><label><input type="checkbox" name="title" value="0"> Hide title</label></div>
+<pre id="cb"></pre><button class="copy" data-c="cb">Copy code</button></div></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Signal map</h2><p class="sub">Every Mesh Monitoring site around the logo, with its name and what it is. Hover a dot for a short description; click it to open the site. The logo opens meshmonitoring.com. Labels show when the map is at least 760 px wide; narrower, it shows dots and hover cards only.</p>
+<div class="w full"><div class="prev"><iframe id="pm" title="Preview: signal map" style="height:600px"></iframe></div>
+<div class="opts" data-w="map">
+<div class="opt"><b>Map height (px)</b><input type="number" name="height" min="300" max="900" step="20" value="520" aria-label="Map height in pixels"></div>
+<div class="opt"><b>Labels</b><label><input type="radio" name="labels" value="" checked> Names and types</label><label><input type="radio" name="labels" value="names"> Names only</label><label><input type="radio" name="labels" value="none"> None</label></div>
+<div class="opt"><b>Look</b><label><input type="radio" name="mtheme" value="" checked> Dark</label><label><input type="radio" name="mtheme" value="light"> Light</label><label><input type="checkbox" name="mbg" value="none"> Transparent</label><label><input type="checkbox" name="key" value="0"> Hide colour key</label></div>
+<pre id="cm"></pre><button class="copy" data-c="cm">Copy code</button></div></div>
+</div></section>
+
+<section class="band" id="sites"><div class="wrap">
+<h2>Live sites</h2><p class="sub">Put a whole Lagoon, the Chat Room or the Carto map on your page. These are full sites built for wide screens, so give them at least 600 px of height. All of them are view-only: nobody can send to the mesh from an embed.</p>
+<div class="w"><div class="prev"><iframe id="ps" title="Preview: live site" style="height:640px"></iframe></div>
+<div class="opts" data-w="site">
+<div class="opt"><b>Site</b>
+<label><input type="radio" name="site" value="bearclawyyc|Calgary Mesh" checked> Calgary Mesh</label>
+<label><input type="radio" name="site" value="canadamesh|Canada Mesh"> Canada Mesh</label>
+<label><input type="radio" name="site" value="krabsyyc|YYC Krabs Lagoon"> YYC Krabs Lagoon</label>
+<label><input type="radio" name="site" value="bearspaw|Bearspaw Den Mesh"> Bearspaw Den</label>
+<label><input type="radio" name="site" value="lagoonchat|Lagoon Chat Room"> Lagoon Chat Room</label>
+<label><input type="radio" name="site" value="cartoyyc|YYC MeshCore Carto"> YYC MeshCore Carto</label></div>
+<div class="opt"><b>Height (px)</b><input type="number" name="sh" min="400" max="1400" step="20" value="640" aria-label="Site height in pixels"></div>
+<div class="opt"><b>Extras</b><label><input type="checkbox" name="lnk" value="1" checked> Add an "open full site" link under it</label></div>
+<pre id="csite"></pre><button class="copy" data-c="csite">Copy code</button></div></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Automatic height (optional)</h2><p class="sub">Paste once on any page that has a widget. Each widget then sizes its frame to fit, for example when the broker panels stack on a phone.</p>
+<div style="display:grid;gap:12px;margin-top:16px"><pre id="cs"></pre><button class="copy" data-c="cs">Copy code</button></div>
+<ul><li>WordPress: use a Custom HTML block.</li><li>MkDocs (albertamesh.ca): paste the code straight into a Markdown page.</li><li>Only public labels are shown; no broker addresses or logins.</li></ul>
+</div></section>
+
+<script>
+{
+const H='https://hub.meshmonitoring.com/embed/',$=s=>document.querySelector(s);
+const val=(box,n)=>{const e=box.querySelector(`[name=${n}]:checked`);return e?e.value:''};
+function build(){
+  const b=$('[data-w=brokers]'),q=new URLSearchParams();
+  const br=[...b.querySelectorAll('[name=br]:checked')].map(e=>e.value);
+  if(br.length&&br.length<3)q.set('brokers',br.join(','));
+  if(val(b,'range')!=='24')q.set('range',val(b,'range'));
+  if(val(b,'theme'))q.set('theme','light');if(val(b,'bg'))q.set('bg','none');if(val(b,'title'))q.set('title','0');
+  const ub=H+'brokers.html'+(q.toString()?'?'+q:'');
+  $('#cb').textContent=`<iframe src="${ub}"\n  style="width:100%;height:470px;border:0" loading="lazy"\n  title="MQTT broker health"></iframe>`;
+  if($('#pb').src!==ub)$('#pb').src=ub;
+  const m=$('[data-w=map]'),r=new URLSearchParams(),h=Math.min(900,Math.max(300,+m.querySelector('[name=height]').value||520));
+  if(h!==520)r.set('height',h);if(val(m,'mtheme'))r.set('theme','light');if(val(m,'mbg'))r.set('bg','none');if(val(m,'key'))r.set('key','0');if(val(m,'labels'))r.set('labels',val(m,'labels'));
+  const um=H+'map.html'+(r.toString()?'?'+r:'');
+  $('#cm').textContent=`<iframe src="${um}"\n  style="width:100%;height:${h+80}px;border:0" loading="lazy"\n  title="Mesh Monitoring signal map"></iframe>`;
+  $('#pm').style.height=(h+80)+'px';if($('#pm').src!==um)$('#pm').src=um;
+  const s=$('[data-w=site]'),[sd,sn]=val(s,'site').split('|'),su=`https://${sd}.meshmonitoring.com/`,sh=Math.min(1400,Math.max(400,+s.querySelector('[name=sh]').value||640));
+  $('#csite').textContent=`<iframe src="${su}"\n  style="width:100%;height:${sh}px;border:0;border-radius:12px" loading="lazy"\n  allow="fullscreen" title="${sn}"></iframe>`+(val(s,'lnk')?`\n<p><a href="${su}" target="_blank" rel="noopener">Open ${sn} full screen</a></p>`:'');
+  $('#ps').style.height=sh+'px';if($('#ps').src!==su)$('#ps').src=su;
+}
+$('#cs').textContent=`<script>\naddEventListener('message',e=>{if(e.origin==='https://hub.meshmonitoring.com'&&e.data&&e.data.meshWidget){\ndocument.querySelectorAll('iframe[src*="/embed/'+e.data.meshWidget+'"]').forEach(f=>f.style.height=e.data.height+'px')}});\n<\/script>`;
+document.addEventListener('change',build);document.addEventListener('input',e=>{if(e.target.type==='number')build()});
+document.querySelectorAll('.copy').forEach(btn=>btn.addEventListener('click',async()=>{
+  const t=$('#'+btn.dataset.c).textContent;let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true}catch(e){const r=document.createRange();r.selectNodeContents($('#'+btn.dataset.c));const s=getSelection();s.removeAllRanges();s.addRange(r);}
+  btn.textContent=ok?'Copied':'Selected, press Ctrl/Cmd+C';setTimeout(()=>btn.textContent='Copy code',2000)}));
+addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.meshWidget==='brokers')$('#pb').style.height=e.data.height+'px'});
+build();
+}
+</script></body></html>

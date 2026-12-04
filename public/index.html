@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Monitoring Hub</title>
+<link rel="icon" type="image/webp" href="/assets/fav.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm control room for a community radio network — precise, friendly, no hype.
+   IDEA: a repeater-site wall chart: one hub, every site a node on the ring, each a door to a live view.
+   PICTURE: a ring "signal map" with packets pulsing from the hub to each site; nodes open previews.
+   COLOUR and TYPE: spruce ground, Meshtastic green, MeshCore blue, signal-orange accent; Barlow Semi Condensed + Barlow.
+   LAYOUT: title band, wide signal map, filterable site cards, then a live wall of embedded views. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f4,#0a1412);--card:light-dark(#fff,#11201d);--ink:light-dark(#0f1f1c,#e6efec);--mute:light-dark(#53665f,#93a8a1);--line:light-dark(#d6e0dc,#22352f);--band:light-dark(#0d3b36,#0d2925);--mt:#24a866;--mc:#2f6fe4;--acc:#ff6a3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+a{color:inherit}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input{font:inherit}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+html{scroll-padding-top:70px}
+nav.top{position:sticky;top:0;z-index:60;background:#08221f;color:#eaf4f0;border-bottom:1px solid #1d3d37;padding:0 max(5vw,16px)}
+nav.top .in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:18px;min-height:58px}
+nav.top .brand{display:flex;align-items:center;gap:10px;font:700 19px "Barlow Semi Condensed",Barlow,sans-serif;color:#fff;text-decoration:none;white-space:nowrap}
+nav.top .brand img{width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px #ff6a3d}
+nav.top .links{display:flex;gap:2px;overflow-x:auto;margin-left:auto;scrollbar-width:none}
+nav.top .links::-webkit-scrollbar{display:none}
+nav.top .links a{color:#cfe3dc;text-decoration:none;padding:9px 12px;border-radius:8px;white-space:nowrap;font:500 15px Barlow,sans-serif}
+nav.top .links a:hover{background:#ffffff17;color:#fff}
+nav.top .links a[aria-current]{background:#ff6a3d;color:#1d0c05;font-weight:600}
+nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
+@media(max-width:760px){nav.top .in{flex-wrap:wrap;gap:2px;padding:8px 0 6px}nav.top .links{margin-left:-12px;width:calc(100% + 12px)}html{scroll-padding-top:110px}}
+</style>
+<nav class="top" aria-label="Main menu"><div class="in"><a class="brand" href="/"><img src="/assets/logo.webp" alt="">Mesh Monitoring Hub</a><div class="links"><a href="/#map">Signal map</a><a href="/#brokers">Brokers</a><a href="/#sites">All sites</a><a href="/#wall">Live wall</a><a href="/embed/">Embed widgets</a><a href="https://meshmonitoring.com/" target="_blank" rel="noopener">meshmonitoring.com ↗</a></div></div></nav>
+
+<style>
+.hero{background:var(--band);color:#eaf4f0;padding-bottom:0}
+.hero h1{font-size:clamp(32px,5vw,52px);max-width:16ch}
+.hero p{color:#b9d0c8;max-width:62ch;margin:14px 0 0}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;font-size:14px;color:#cfe2db}
+.key span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;vertical-align:-1px;background:var(--c)}
+.fig{position:relative;min-height:400px;height:clamp(400px,50vw,580px);margin-top:8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig .n{cursor:pointer}.fig .n:hover circle.dot,.fig .n:focus circle.dot{stroke:var(--acc);stroke-width:4}
+.fig text{font:600 13px Barlow,sans-serif;fill:#dcebe6}
+.fig text.kd{font:500 11.5px Barlow,sans-serif;fill:#8fbcae}
+.tip{position:absolute;z-index:5;pointer-events:none;max-width:260px;background:#06201c;border:1px solid #2c5a52;border-left:3px solid var(--acc);border-radius:10px;padding:9px 12px;color:#e6efec;font-size:14px;line-height:1.4;box-shadow:0 8px 24px #0008;opacity:0;transition:opacity .12s}
+.tip.on{opacity:1}.tip b{display:block;font-size:15px}.tip i{display:block;font-style:normal;color:#ff9d7d;font-size:13px;font-weight:600;margin:1px 0 4px}.tip span{color:#b9d0c8;font-size:13px}
+</style>
+<header class="band hero">
+  <div class="wrap">
+    <h1>Every mesh view we run, on one page</h1>
+    <p id="lede">Live dashboards, maps, analyzers and Lagoon editions for Calgary, Alberta and the wider Canadian and US Meshtastic and MeshCore networks. Tap a node to preview a site, or open it in a new tab.</p>
+    <div class="key"><span style="--c:var(--mt)">Meshtastic</span><span style="--c:var(--mc)">MeshCore</span><span style="--c:linear-gradient(90deg,var(--mt) 50%,var(--mc) 50%)">Both</span><span style="--c:var(--acc)">Selected</span></div>
+    <div class="fig" id="map" aria-label="Signal map of all mesh sites"><svg id="mapsvg" role="img"></svg><div class="tip" id="tip" aria-hidden="true"></div></div>
+  </div>
+</header>
+
+<style>
+.brk{border-bottom:1px solid var(--line)}
+.brk h2{font-size:32px}.brk .sub{color:var(--mute);margin:6px 0 0;max-width:70ch}
+.bhead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
+.bhead .cols{margin-left:auto}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.bc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 12px;display:flex;flex-direction:column;gap:10px}
+.bc h3{font-size:22px;display:flex;align-items:center;gap:10px}
+.pill{font:600 13px Barlow,sans-serif;padding:3px 10px;border-radius:20px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);margin-left:auto}
+.big{font:700 clamp(30px,4vw,40px)/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.big small{font:500 15px Barlow,sans-serif;color:var(--mute);margin-left:6px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:14px;color:var(--mute)}
+.kv b{display:block;color:var(--ink);font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bfig{position:relative;height:130px}.bfig>svg{position:absolute;inset:0;width:100%;height:100%}
+.bfig text{font:500 12px Barlow,sans-serif;fill:var(--mute)}
+.strip{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line)}
+.strip i{flex:1}
+.bnote{font-size:14px;color:var(--mute);margin-top:12px}
+</style>
+<section class="band brk" id="brokers"><div class="wrap">
+  <div class="bhead"><div><h2>MQTT broker health</h2><p class="sub">Your YYC broker, Canadaverse and the main Meshtastic broker, as MeshDash sees them. Messages per minute, connection status and how fast each broker answers from the VPS, recorded every minute. <a href="/embed/">Embed this on your website</a></p></div>
+    <div class="cols" role="group" aria-label="Time range"><button class="chip" data-r="6">6 h</button><button class="chip" data-r="24">24 h</button><button class="chip" data-r="48">48 h</button></div></div>
+  <div class="bgrid" id="bgrid"></div>
+  <p class="bnote" id="bnote">Loading broker statistics…</p>
+</div></section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+.tools h2{font-size:32px;margin-right:auto}
+.tools input{height:44px;width:min(260px,100%);border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--card);color:var(--ink);font-size:16px}
+.chip{height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:22px;display:flex;gap:8px;align-items:center}
+.st{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}.st.up{background:var(--mt)}.st.down{background:var(--acc)}
+.url{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.card p{margin:0;font-size:15px;flex:1}
+.acts{display:flex;gap:8px;margin-top:6px}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;text-decoration:none;cursor:pointer}
+.btn.pri{background:var(--band);color:#fff;border-color:var(--band)}
+.empty{color:var(--mute);padding:30px 0}
+.grp{font-size:15px;color:var(--mute);font-weight:600;margin:26px 0 10px}
+</style>
+<main class="band" id="sites"><div class="wrap">
+  <div class="tools">
+    <h2>All sites</h2>
+    <input id="q" type="search" placeholder="Search sites" aria-label="Search sites">
+    <div id="filters" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  </div>
+  <div id="cards"></div>
+  <p class="url" id="statusnote" style="margin-top:18px"></p>
+</div></main>
+
+<style>
+.wall{border-top:1px solid var(--line)}
+.wall h2{font-size:32px}.wall>.wrap>p{color:var(--mute);max-width:70ch}
+#pick{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 20px}
+.cols{display:flex;gap:8px;margin-left:auto}
+#frames{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:16px}
+.pane{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);display:flex;flex-direction:column}
+.pane header{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-weight:600}
+.pane header a{margin-left:auto;font-size:14px;color:var(--mute)}
+.pane iframe,.ph{width:100%;height:clamp(380px,55vh,640px);border:0;background:#fff}
+.ph{display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute);background:var(--bg)}
+@media(max-width:760px){#frames{grid-template-columns:minmax(0,1fr)}.cols{display:none}}
+</style>
+<section class="band wall" id="wall"><div class="wrap">
+  <div style="display:flex;flex-wrap:wrap;align-items:end;gap:12px"><h2>Live wall</h2>
+    <div class="cols" role="group" aria-label="Columns"><button class="chip" data-c="1">1 column</button><button class="chip" data-c="2">2 columns</button><button class="chip" data-c="3">3 columns</button></div></div>
+  <p>Pick the views to keep open side by side, like a control-room wall. Your choice is remembered in this browser.</p>
+  <div id="pick"></div>
+  <div id="frames"></div>
+</div></section>
+
+<style>
+#ov{position:fixed;inset:0;background:rgba(4,12,10,.72);display:none;padding:clamp(8px,3vw,32px);z-index:9}
+#ov.on{display:flex}
+#ov .pane{width:100%;max-width:1400px;margin:auto;height:100%}
+#ov iframe,#ov .ph{flex:1;height:auto}
+#ov header button{min-height:44px;min-width:44px;border:0;background:transparent;color:var(--ink);font-size:22px;cursor:pointer}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+</style>
+<div id="ov" role="dialog" aria-modal="true" aria-label="Site preview"><div class="pane" id="ovpane"></div></div>
+
+<footer class="band"><div class="wrap">meshmonitoring.com hub · Calgary, Alberta · <a href="/embed/">Embed widgets</a> · Faded nodes on the inner ring are paused for now.</div></footer>
+
+<script>
+{
+const S=[
+ {id:'meshdash',k:'Live dashboard',name:'MeshDash',short:'MeshDash',url:'https://meshdash.meshmonitoring.com',g:'Dashboards',net:['Meshtastic','MeshCore'],area:'YYC · Canada · USA',d:'Live traffic, chat, nodes and links from the YYC, Canadaverse and USA feeds, with up to 30 days of history.'},
+ {id:'meshview',k:'Packet explorer',name:'MeshView',short:'MeshView',url:'https://meshview.meshmonitoring.com',g:'Dashboards',net:['Meshtastic'],area:'Canada',d:'MeshView packet, node and chat explorer for Meshtastic. Also at ca.meshmonitoring.com.'},
+ {id:'meshview2',k:'Packet explorer',name:'MeshView 2',short:'MeshView 2',url:'https://meshview2.meshmonitoring.com',g:'Dashboards',net:['Meshtastic'],area:'Canada · USA',d:'MeshView reading the public Meshtastic MQTT for Canada and the US.'},
+ {id:'meshview3',k:'Packet explorer',name:'MeshView 3',short:'MeshView 3',url:'https://meshview3.meshmonitoring.com',g:'Dashboards',net:['Meshtastic'],area:'YYC',d:'MeshView instance with its own relay broker. Also at yyc.meshmonitoring.com.'},
+ {id:'meshview4',k:'Packet explorer',name:'MeshView 4',short:'MeshView 4',url:'https://meshview4.meshmonitoring.com',g:'Dashboards',net:['Meshtastic'],area:'YYC',d:'MeshView instance for the Calgary mesh. Also at yycmesh.meshmonitoring.com.'},
+ {id:'mesheye',k:'Monitor (test)',name:'MeshEye',short:'MeshEye',url:'https://mesheye.meshmonitoring.com',g:'Dashboards',net:['Meshtastic'],area:'YYC',d:'Test install of the MeshEye monitor, fed by the YYC Meshtastic feed.',test:1},
+ {id:'cartoyyc',k:'Live map',name:'YYC MeshCore Carto',short:'Carto',url:'https://cartoyyc.meshmonitoring.com',g:'Maps and analyzers',net:['MeshCore'],area:'YYC',d:'CartoLite map centred on Calgary, merging two MeshCore feeds into one view.'},
+ {id:'corescope',k:'Network analyzer',name:'CoreScope YYC',short:'CoreScope',url:'https://corescopeyyc.meshmonitoring.com',g:'Maps and analyzers',net:['MeshCore'],area:'YYC',d:'MeshCore analyzer: observers, packets, routes and repeaters on the YYC network.'},
+ {id:'bearclaw',k:'Lagoon',name:'Calgary Mesh',short:'Calgary',url:'https://bearclawyyc.meshmonitoring.com',g:'Lagoon editions',net:['Meshtastic'],area:'YYC',d:'Krabs Lagoon view of Calgary Meshtastic, fed by MeshDash.'},
+ {id:'canadamesh',k:'Lagoon',name:'Canada Mesh',short:'Canada',url:'https://canadamesh.meshmonitoring.com',g:'Lagoon editions',net:['Meshtastic'],area:'Canada',d:'Krabs Lagoon edition built from the Canadaverse Meshtastic feed.'},
+ {id:'krabsyyc',k:'Lagoon',name:'YYC Krabs Lagoon',short:'Krabs YYC',url:'https://krabsyyc.meshmonitoring.com',g:'Lagoon editions',net:['MeshCore'],area:'YYC',d:'Krabs Lagoon for YYC MeshCore, showing Calgary only.'},
+ {id:'bearspaw',k:'Lagoon',name:'Bearspaw Den Mesh',short:'Bearspaw',url:'https://bearspaw.meshmonitoring.com',g:'Lagoon editions',net:['MeshCore'],area:'YYC',d:'Bearspaw-themed copy of the YYC Krabs Lagoon.'},
+ {id:'lagoonchat',k:'Chat lagoon',name:'Lagoon Chat Room',short:'Chat Room',url:'https://lagoonchat.meshmonitoring.com',g:'Lagoon editions',net:['Meshtastic','MeshCore'],area:'YYC · Canada',d:'Krabs Lagoon Room edition showing the MeshDash chat channels.'},
+ {id:'meshmonitor',k:'Node monitor',name:'YYC MeshMonitor',short:'MeshMonitor',url:'https://yycmeshview.meshmonitoring.com',g:'Home-hosted',net:['Meshtastic','MeshCore'],area:'YYC',d:'MeshMonitor running on a home machine, published through the VPS. Also at yycmeshmonitor and meshmonitor.meshmonitoring.com.'},
+ {id:'meshsense',k:'Radio console',name:'MeshSense',short:'MeshSense',url:'https://meshsense.meshmonitoring.com',g:'Home-hosted',net:['Meshtastic'],area:'YYC',d:'MeshSense desktop view of a home radio.',lock:1},
+ {id:'meshrf',k:'MQTT → RF gateway',name:'Mesh RF Gateway',short:'Mesh RF',url:'https://meshrf.meshmonitoring.com',g:'Home-hosted',net:['Meshtastic'],area:'USA → RF',d:'Mesh RF Injector Gateway: MQTT decoding, filtering, queuing and private Meshtastic RF delivery. The relay history is public; the dashboard and settings need sign-in.',lock:1},
+ {id:'potato',k:'Radio dashboard',name:'Potato Mesh',short:'Potato',url:'https://potato.meshradionetworks.com',g:'Home-hosted',net:['Meshtastic','MeshCore'],area:'YYC',d:'Potato Mesh with its own USB-connected radios.'},
+ {id:'mme',k:'Metrics (Grafana)',name:'Meshtastic Explorer (Mac)',short:'MME Mac',url:'https://mme.meshmonitoring.com',g:'Home-hosted',net:['Meshtastic'],area:'YYC',d:'Meshtastic metrics exporter and Grafana running on a home Mac, published through the VPS. Up when the Mac is on.'},
+ {id:'corescopemac',k:'Network analyzer',name:'CoreScope (Mac)',short:'CoreScope Mac',url:'https://corescope.meshmonitoring.com',g:'Home-hosted',net:['MeshCore'],area:'YYC',d:'Second CoreScope MeshCore analyzer running on a home Mac. Up when the Mac is on.'},
+ {id:'pt35mm',k:'Node monitor',name:'PocketTerm35 MeshMonitor',short:'PT35 Monitor',url:'https://pt35-meshmonitor.meshmonitoring.com',g:'PocketTerm35',home:1,net:['Meshtastic'],area:'YYC',d:'MeshMonitor running on the PocketTerm35, published through the VPS.'},
+ {id:'pt35yyc',k:'Packet history',name:'PocketTerm35 Malla YYC',short:'PT35 YYC',url:'https://pt35-malla-yyc.meshmonitoring.com',g:'PocketTerm35',home:1,net:['Meshtastic'],area:'YYC',d:'Malla packet history and analytics for the YYC Meshtastic network.'},
+ {id:'pt35ca',k:'Packet history',name:'PocketTerm35 Malla Canada',short:'PT35 Canada',url:'https://pt35-malla-canada.meshmonitoring.com',g:'PocketTerm35',home:1,net:['Meshtastic'],area:'Canada',d:'Malla packet history and analytics for Canadian Meshtastic traffic.'},
+ {id:'pt35us',k:'Packet history',name:'PocketTerm35 Malla USA',short:'PT35 USA',url:'https://pt35-malla-usa.meshmonitoring.com',g:'PocketTerm35',home:1,net:['Meshtastic'],area:'USA',d:'Malla packet history and analytics for US Meshtastic traffic.'},
+ {id:'pt35world',k:'Packet history',name:'PocketTerm35 Malla World',short:'PT35 World',url:'https://pt35-malla-world.meshmonitoring.com',g:'PocketTerm35',home:1,net:['Meshtastic'],area:'World',d:'Malla packet history and analytics for worldwide Meshtastic traffic. Large database, so it can be slow to open.'},
+ {id:'mallayyc',k:'Packet history',name:'Malla YYC',short:'Malla YYC',url:'https://malla-yyc.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'YYC',d:'Malla packet history and analytics for the YYC Meshtastic network.',paused:1},
+ {id:'mallacv',k:'Packet history',name:'Malla Canadaverse',short:'Malla CV',url:'https://canadaverse.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'Canada',d:'Malla for the Canadaverse Meshtastic network.',paused:1},
+ {id:'mallaca',k:'Packet history',name:'Malla CA',short:'Malla CA',url:'https://mshca.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'Canada',d:'Malla reading the public Meshtastic MQTT.',paused:1},
+ {id:'mallaus',k:'Packet history',name:'Malla USA',short:'Malla US',url:'https://mshus.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'USA',d:'Malla for the US Meshtastic network.',paused:1},
+ {id:'yycmme',k:'Metrics (Grafana)',name:'YYC Grafana Metrics',short:'Grafana YYC',url:'https://yycmme.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'YYC',d:'Meshtastic metrics exporter with Grafana dashboards for the YYC feed.',paused:1},
+ {id:'camme',k:'Metrics (Grafana)',name:'Canadaverse Grafana Metrics',short:'Grafana CA',url:'https://camme.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'Canada',d:'Meshtastic metrics exporter with Grafana dashboards for Canadaverse.',paused:1},
+ {id:'usmme',k:'Metrics (Grafana)',name:'USA Grafana Metrics',short:'Grafana US',url:'https://usmme.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'USA',d:'Meshtastic metrics exporter with Grafana dashboards for the US.',paused:1},
+ {id:'albertamesh',k:'Guide site',name:'Alberta Mesh',short:'AlbertaMesh',url:'https://albertamesh.ca',g:'Community',net:['MeshCore'],area:'Alberta',d:'Community guide site for MeshCore in Alberta (also meshcorealberta.ca).'}
+];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const host=u=>u.replace('https://','');
+const col=n=>n.length>1?'url(#both)':n[0]==='Meshtastic'?'var(--mt)':'var(--mc)';
+const sandboxed=/claude|anthropic|usercontent/.test(location.hostname);
+const status={};
+let sel=null,filter='All';
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+$('#lede').textContent+=` ${S.length} sites in all: ${S.filter(s=>!s.paused).length} running, ${S.filter(s=>s.paused).length} paused.`;
+
+/* signal map */
+const svg=$('#mapsvg');
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight,cx=W/2,cy=H/2,small=W<760;
+  const rx=Math.max(120,Math.min(W/2-115,520)),ry=H*0.41,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let out=`<defs><linearGradient id="both"><stop offset=".5" stop-color="#24a866"/><stop offset=".5" stop-color="#2f6fe4"/></linearGradient></defs>`;
+  out+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#2c5a52" stroke-dasharray="3 7"/>`;
+  const live=S.filter(s=>!s.paused),off=S.filter(s=>s.paused);
+  const ik=Math.min(0.86,((small?62:Math.min(115,ry*0.62))+24)/ry);
+  out+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx*ik}" ry="${ry*ik}" fill="none" stroke="#2c5a52" stroke-dasharray="2 9" opacity=".7"/>`;
+  const ring=(arr,k,o)=>arr.map((s,i)=>{const a=-Math.PI/2+o+i*2*Math.PI/arr.length;return{s,x:cx+rx*k*Math.cos(a),y:cy+ry*k*Math.sin(a),a,inner:k<1}});
+  const pts=[...ring(live,1,0),...ring(off,ik,Math.PI/off.length)];
+  pts.forEach((p,i)=>{
+    out+=`<line x1="${cx}" y1="${cy}" x2="${p.x}" y2="${p.y}" stroke="${sel===p.s.id?'#ff6a3d':'#2c5a52'}" stroke-width="${sel===p.s.id?2.5:1.2}"/>`;
+    if(!still&&!p.inner)out+=`<circle r="3" fill="#bfe9d6"><animate attributeName="cx" from="${cx}" to="${p.x}" dur="2.6s" begin="${(i*0.37).toFixed(2)}s" repeatCount="indefinite"/><animate attributeName="cy" from="${cy}" to="${p.y}" dur="2.6s" begin="${(i*0.37).toFixed(2)}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="2.6s" begin="${(i*0.37).toFixed(2)}s" repeatCount="indefinite"/></circle>`;
+  });
+  pts.forEach(p=>{
+    const c=Math.cos(p.a),sn=Math.sin(p.a),r=p.inner?(small?6:8):(small?8:11);
+    const anchor=Math.abs(c)<0.25?'middle':c>0?'start':'end',vert=Math.abs(c)<0.25;
+    const lx=p.x+c*(r+8),ly=vert?(sn>0?p.y+r+18:p.y-r-21):p.y-1,ky=ly+13;
+    out+=`<g class="n" tabindex="0" role="button" data-id="${p.s.id}" aria-label="Preview ${esc(p.s.name)}, ${esc(p.s.k)}${p.inner?' (paused)':''}" opacity="${p.inner?.45:1}"><circle class="dot" cx="${p.x}" cy="${p.y}" r="${r}" fill="${col(p.s.net)}" stroke="${sel===p.s.id?'#ff6a3d':'#0d3b36'}" stroke-width="${sel===p.s.id?4:3}"/>${(small||p.inner)?'':`<text x="${lx}" y="${ly}" text-anchor="${anchor}">${esc(p.s.short)}</text><text class="kd" x="${lx}" y="${ky}" text-anchor="${anchor}">${esc(p.s.k)}</text>`}</g>`;
+  });
+  const hr=small?62:Math.min(115,ry*0.62);
+  out+=`<clipPath id="hubclip"><circle cx="${cx}" cy="${cy}" r="${hr}"/></clipPath><circle cx="${cx}" cy="${cy}" r="${hr+5}" fill="#ff6a3d"/><circle cx="${cx}" cy="${cy}" r="${hr+5}" fill="none" stroke="#ff6a3d" opacity=".35" stroke-width="10"/>`;
+  out+=`<circle cx="${cx}" cy="${cy}" r="${hr}" fill="#0b1513"/><a href="https://meshmonitoring.com/" target="_blank" rel="noopener" aria-label="Open meshmonitoring.com" style="cursor:pointer"><image href="/assets/logo.webp" x="${cx-hr}" y="${cy-hr}" width="${hr*2}" height="${hr*2}" clip-path="url(#hubclip)" preserveAspectRatio="xMidYMid slice"><title>Mesh Monitoring · Bearspaw Den</title></image></a>`;
+  svg.innerHTML=out;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+const tip=$('#tip');
+function showTip(g){const s=S.find(x=>x.id===g.dataset.id);if(!s)return;const d=g.querySelector('circle'),f=$('#map').getBoundingClientRect(),b=d.getBoundingClientRect();
+  tip.innerHTML=`<b>${esc(s.name)}</b><i>${esc(s.k)}${s.paused?' · paused':''} · ${esc(s.area)}</i><span>${esc(s.d)}</span>`;tip.classList.add('on');
+  const tw=tip.offsetWidth,th=tip.offsetHeight,x=b.left-f.left+b.width/2,y=b.top-f.top;
+  tip.style.left=Math.max(4,Math.min(f.width-tw-4,x-tw/2))+'px';tip.style.top=(y-th-10<0?y+b.height+10:y-th-10)+'px'}
+const hideTip=()=>tip.classList.remove('on');
+svg.addEventListener('mouseover',e=>{const g=e.target.closest('.n');g?showTip(g):hideTip()});
+svg.addEventListener('mouseleave',hideTip);
+svg.addEventListener('focusin',e=>{const g=e.target.closest('.n');if(g)showTip(g)});
+svg.addEventListener('focusout',hideTip);
+svg.addEventListener('click',e=>{const g=e.target.closest('.n');if(g)openPrev(g.dataset.id)});
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.n');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openPrev(g.dataset.id)}});
+
+/* cards */
+const F=['All','Running','Paused','Meshtastic','MeshCore','Home-hosted','PocketTerm35'];
+$('#filters').innerHTML=F.map(f=>`<button class="chip" data-f="${f}" aria-pressed="${f===filter}">${f}</button>`).join('');
+$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));cards()});
+$('#q').addEventListener('input',cards);
+const tag=(t,c)=>`<span class="tag" style="--c:${c}">${esc(t)}</span>`;
+function cards(){
+  const q=$('#q').value.trim().toLowerCase();
+  const list=S.filter(s=>(filter==='All'||(filter==='Running'&&!s.paused)||(filter==='Paused'&&s.paused)||s.net.includes(filter)||s.g===filter||(filter==='Home-hosted'&&s.home))&&(!q||(s.name+s.url+s.d+s.area).toLowerCase().includes(q)));
+  const groups=[...new Set(list.map(s=>s.g))];
+  $('#cards').innerHTML=list.length?groups.map(g=>`<h3 class="grp">${esc(g)}</h3><div class="grid">${list.filter(s=>s.g===g).map(s=>`
+    <article class="card"${s.paused?' style="opacity:.72"':''}><h3><span class="st ${status[s.id]||''}" title="${status[s.id]==='up'?'Answering':status[s.id]==='down'?'No answer':'Not checked'}"></span>${esc(s.name)}</h3>
+    <div class="url">${esc(host(s.url))}</div>
+    <div class="tags">${s.net.map(n=>tag(n,n==='Meshtastic'?'var(--mt)':'var(--mc)')).join('')}${tag(s.area,'var(--mute)')}${s.test?tag('Test','var(--acc)'):''}${s.lock?tag('Sign-in','var(--acc)'):''}${s.paused?tag('Paused','var(--mute)'):''}</div>
+    <p>${esc(s.d)}</p>
+    <div class="acts"><a class="btn pri" href="${s.url}" target="_blank" rel="noopener">Open</a><button class="btn" data-p="${s.id}">Preview</button></div></article>`).join('')}</div>`).join(''):`<p class="empty">No sites match that search.</p>`;
+}
+$('#cards').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openPrev(b.dataset.p)});
+
+/* embeds */
+const frame=s=>sandboxed?`<div class="ph"><div>Live previews show when this page is hosted on meshmonitoring.com or opened from the file.<br><br><a class="btn pri" style="display:inline-flex;padding:0 18px" href="${s.url}" target="_blank" rel="noopener">Open ${esc(s.name)}</a></div></div>`:`<iframe src="${s.url}" title="${esc(s.name)}" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
+const head=(s,x)=>`<header><span class="st" style="background:${s.net.length>1?'linear-gradient(90deg,var(--mt) 50%,var(--mc) 50%)':col(s.net)}"></span>${esc(s.name)}<a href="${s.url}" target="_blank" rel="noopener">Open in new tab</a>${x||''}</header>`;
+function openPrev(id){const s=S.find(x=>x.id===id);sel=id;draw();$('#ovpane').innerHTML=head(s,'<button id="cls" aria-label="Close preview">×</button>')+frame(s);$('#ov').classList.add('on');$('#cls').focus()}
+function closePrev(){$('#ov').classList.remove('on');$('#ovpane').innerHTML='';sel=null;draw()}
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.id==='cls')closePrev()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ov').classList.contains('on'))closePrev()});
+
+/* wall */
+let wall=store.get('hubWall',['meshdash','cartoyyc','krabsyyc','canadamesh']).filter(id=>S.some(s=>s.id===id));
+let cols=store.get('hubCols',2);
+function renderWall(){
+  $('#pick').innerHTML=S.map(s=>`<button class="chip" data-w="${s.id}" aria-pressed="${wall.includes(s.id)}">${esc(s.short)}</button>`).join('');
+  document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.c===cols));
+  $('#frames').style.setProperty('--cols',cols);
+  $('#frames').innerHTML=wall.length?wall.map(id=>{const s=S.find(x=>x.id===id);return`<div class="pane">${head(s)}${frame(s)}</div>`}).join(''):`<p class="empty">Pick one or more sites above to fill the wall.</p>`;
+}
+$('#pick').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const id=b.dataset.w;wall=wall.includes(id)?wall.filter(x=>x!==id):[...wall,id];store.set('hubWall',wall);renderWall()});
+document.querySelector('.cols').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cols=+b.dataset.c;store.set('hubCols',cols);renderWall()});
+
+/* reachability check (only where the page may reach other sites) */
+async function check(){
+  if(sandboxed){$('#statusnote').textContent='Status dots light up when this page runs on your own domain: green answers, orange gives no answer.';return}
+  $('#statusnote').textContent='Checking which sites answer…';
+  await Promise.all(S.filter(s=>!s.paused).map(async s=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
+    try{await fetch(s.url,{mode:'no-cors',cache:'no-store',signal:c.signal});status[s.id]='up'}catch(e){status[s.id]='down'}clearTimeout(t)}));
+  const up=S.filter(s=>status[s.id]==='up').length,nl=S.filter(s=>!s.paused).length;
+  $('#statusnote').textContent=`${up} of ${nl} running sites answered at ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}.`;
+  cards();
+}
+/* broker health */
+const B=[{k:'yyc',name:'YYC (mine)',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'}];
+let BD=null,range=store.get('hubRange',24);
+const fmt=n=>n==null?'—':n>=10000?(n/1000).toFixed(1)+'k':String(n);
+const ago=s=>s==null?'—':s<60?s+' s':s<3600?Math.round(s/60)+' min':Math.round(s/3600)+' h';
+function bview(){
+  document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===range));
+  if(!BD||!BD.points){return}
+  bro.disconnect();
+  const cut=Date.now()/1000-range*3600,P=BD.points.filter(p=>p[0]>=cut);
+  $('#bgrid').innerHTML=B.map(b=>{const n=BD.now[b.k]||{},live=n.status==='live';
+    const ms=P.map(p=>p[b.i+2]).filter(v=>v!=null),avg=ms.length?Math.round(ms.reduce((a,v)=>a+v,0)/ms.length):null;
+    const upP=P.length?Math.round(100*P.filter(p=>p[b.i+1]===1).length/P.length):null;
+    const step=Math.max(1,Math.ceil(P.length/120)),seg=[];for(let j=0;j<P.length;j+=step){const sl=P.slice(j,j+step);seg.push(sl.some(p=>p[b.i+1]!==1)?'var(--acc)':'var(--mt)')}
+    return `<article class="bc"><h3><span class="st" style="background:${b.c}"></span>${esc(b.name)}<span class="pill" style="--c:${live?'var(--mt)':'var(--acc)'}">${esc(n.status||'unknown')}</span></h3>
+    <div class="big">${fmt(n.mpm)}<small>messages / min</small></div>
+    <div class="bfig" data-k="${b.k}"><svg aria-label="Messages per minute, last ${range} hours"></svg></div>
+    <div class="strip" title="Connection over the last ${range} h: green live, orange not live">${seg.map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+    <div class="kv"><div><b>${ago(n.lastMessageSecondsAgo)}</b>last message</div><div><b>${n.disconnects24h??'—'}</b>drops (24 h)</div><div><b>${n.connectMs==null?'no answer':n.connectMs+' ms'}</b>connect${avg!=null?' · avg '+avg:''}</div></div>
+    <div class="kv" style="grid-template-columns:1fr"><div>Live ${upP==null?'—':upP+'%'} of the last ${range} h</div></div></article>`}).join('');
+  document.querySelectorAll('.bfig').forEach(f=>{bro.observe(f.firstElementChild)});
+  const age=Math.round(Date.now()/1000-BD.updated);
+  $('#bnote').textContent=`Updated ${ago(age)} ago · ${BD.points.length} readings stored (one a minute, up to 48 h)`+(BD.source==='ok'?'':' · MeshDash did not answer at the last reading');
+}
+function bdraw(s){
+  const k=s.parentElement.dataset.k,b=B.find(x=>x.k===k);if(!BD||!b)return;
+  const W=s.clientWidth,H=s.clientHeight,cut=Date.now()/1000-range*3600,P=BD.points.filter(p=>p[0]>=cut);
+  if(P.length<2){s.innerHTML=`<text x="0" y="${H/2}">Collecting data…</text>`;return}
+  const t0=cut,t1=Date.now()/1000,vals=P.map(p=>p[b.i]).filter(v=>v!=null),mx=Math.max(1,...vals)*1.12;
+  const X=t=>(t-t0)/(t1-t0)*W,Y=v=>H-16-(v/mx)*(H-30);
+  let d='',a='',open=false,first=0;
+  P.forEach(p=>{const v=p[b.i];if(v==null){if(open){a+=`L${X(p[0]).toFixed(1)},${H-16}Z`;open=false}return}
+    const x=X(p[0]).toFixed(1),y=Y(v).toFixed(1);if(!open){d+=`M${x},${y}`;a+=`M${x},${H-16}L${x},${y}`;open=true;first=x}else{d+=`L${x},${y}`;a+=`L${x},${y}`}});
+  if(open)a+=`L${X(P[P.length-1][0]).toFixed(1)},${H-16}Z`;
+  const tl=h=>{const dt=new Date((t1-h*3600)*1000);return dt.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+  s.innerHTML=`<line x1="0" x2="${W}" y1="${H-16}" y2="${H-16}" stroke="var(--line)"/><path d="${a}" fill="${b.c}" opacity=".16"/><path d="${d}" fill="none" stroke="${b.c}" stroke-width="2"/>
+  <text x="0" y="12">${fmt(Math.round(mx/1.12))} max</text><text x="0" y="${H-2}">${tl(range)}</text>${W>360?`<text x="${W/2}" y="${H-2}" text-anchor="middle">${tl(range/2)}</text>`:''}<text x="${W}" y="${H-2}" text-anchor="end">now</text>`;
+}
+const bro=new ResizeObserver(es=>es.forEach(e=>bdraw(e.target)));
+document.querySelector('.bhead .cols').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;range=+b.dataset.r;store.set('hubRange',range);bview()});
+async function bload(){
+  if(sandboxed){$('#bnote').textContent='Broker statistics show when this page runs on hub.meshmonitoring.com.';bview();return}
+  try{const r=await fetch('/stats/brokers.json',{cache:'no-store'});const j=await r.json();if(j&&j.points){BD=j;bview()}else $('#bnote').textContent='Broker statistics are starting up; the first readings arrive within a minute or two.'}
+  catch(e){$('#bnote').textContent='Broker statistics are not available right now.'}
+}
+bload();setInterval(bload,60000);
+
+cards();renderWall();check();setInterval(check,300000);
+}
+</script>
+</body>
+</html>

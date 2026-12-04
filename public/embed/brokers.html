@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>MQTT broker health</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1f1b;--card:#11201d;--ink:#e6efec;--mute:#93a8a1;--line:#22352f;--mt:#24a866;--mc:#2f6fe4;--acc:#ff6a3d}
+:root.light{--bg:#f3f6f4;--card:#fff;--ink:#0f1f1c;--mute:#53665f;--line:#d6e0dc}
+:root.clear{--bg:transparent}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;margin:0;line-height:1.1}
+a{color:inherit}.foot{font-size:12px;color:var(--mute);padding:6px 4px 0;text-align:right}.foot a{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.wrap{padding:14px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}.top h2{font-size:24px;margin-right:auto}
+.chip{height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Barlow,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}:root.clear .chip[aria-pressed=true]{color:#0d1f1b}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.bc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px}
+.bc h3{font-size:19px;display:flex;align-items:center;gap:8px}.st{width:10px;height:10px;border-radius:50%;flex:none}
+.pill{font:600 12px Barlow,sans-serif;padding:2px 9px;border-radius:20px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);margin-left:auto}
+.big{font:700 34px/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}.big small{font:500 14px Barlow,sans-serif;color:var(--mute);margin-left:6px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12.5px;color:var(--mute)}.kv b{display:block;color:var(--ink);font-size:15px;white-space:nowrap}
+.bfig{position:relative;height:110px}.bfig>svg{position:absolute;inset:0;width:100%;height:100%}.bfig text{font:500 11px Barlow,sans-serif;fill:var(--mute)}
+.strip{display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--line)}.strip i{flex:1}
+</style></head><body><div class="wrap">
+<div class="top"><h2 id="ttl">MQTT broker health</h2><div role="group" aria-label="Time range"><button class="chip" data-r="6">6 h</button> <button class="chip" data-r="24">24 h</button> <button class="chip" data-r="48">48 h</button></div></div>
+<div class="bgrid" id="bgrid"><p style="color:var(--mute)">Loading broker statistics…</p></div>
+<div class="foot" id="foot"></div></div>
+<script>
+{const WID='brokers';
+const Q=new URLSearchParams(location.search);
+if(Q.get('theme')==='light')document.documentElement.classList.add('light');
+if(Q.get('bg')==='none')document.documentElement.classList.add('clear');
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+function tell(){try{parent.postMessage({meshWidget:WID,height:document.documentElement.scrollHeight},'*')}catch(e){}}
+new ResizeObserver(tell).observe(document.body);
+
+if(Q.get('title')==='0')$('#ttl').remove();
+const ALL=[{k:'yyc',name:'YYC',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'}];
+const want=(Q.get('brokers')||'yyc,cv,us').split(',');const B=ALL.filter(b=>want.includes(b.k));
+let BD=null,range=[6,24,48].includes(+Q.get('range'))?+Q.get('range'):24;
+const fmt=n=>n==null?'—':n>=10000?(n/1000).toFixed(1)+'k':String(n);
+const ago=s=>s==null?'—':s<60?s+' s':s<3600?Math.round(s/60)+' min':Math.round(s/3600)+' h';
+const bro=new ResizeObserver(es=>es.forEach(e=>bdraw(e.target)));
+function bview(){
+  document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===range));
+  if(!BD||!BD.points)return;bro.disconnect();
+  const cut=Date.now()/1000-range*3600,P=BD.points.filter(p=>p[0]>=cut);
+  $('#bgrid').innerHTML=B.map(b=>{const n=BD.now[b.k]||{},live=n.status==='live';
+    const ms=P.map(p=>p[b.i+2]).filter(v=>v!=null),avg=ms.length?Math.round(ms.reduce((a,v)=>a+v,0)/ms.length):null;
+    const upP=P.length?Math.round(100*P.filter(p=>p[b.i+1]===1).length/P.length):null;
+    const step=Math.max(1,Math.ceil(P.length/100)),seg=[];for(let j=0;j<P.length;j+=step){seg.push(P.slice(j,j+step).some(p=>p[b.i+1]!==1)?'var(--acc)':'var(--mt)')}
+    return `<article class="bc"><h3><span class="st" style="background:${b.c}"></span>${esc(b.name)}<span class="pill" style="--c:${live?'var(--mt)':'var(--acc)'}">${esc(n.status||'unknown')}</span></h3>
+    <div class="big">${fmt(n.mpm)}<small>messages / min</small></div><div class="bfig" data-k="${b.k}"><svg aria-label="Messages per minute, last ${range} hours"></svg></div>
+    <div class="strip" title="Connection over the last ${range} h">${seg.map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+    <div class="kv"><div><b>${ago(n.lastMessageSecondsAgo)}</b>last message</div><div><b>${n.disconnects24h??'—'}</b>drops (24 h)</div><div><b>${n.connectMs==null?'no answer':n.connectMs+' ms'}</b>connect${avg!=null?' · avg '+avg:''}</div></div>
+    <div class="kv" style="grid-template-columns:1fr">Live ${upP==null?'—':upP+'%'} of the last ${range} h</div></article>`}).join('');
+  document.querySelectorAll('.bfig svg').forEach(s=>bro.observe(s));
+  $('#foot').innerHTML=`Updated ${ago(Math.round(Date.now()/1000-BD.updated))} ago · <a href="https://hub.meshmonitoring.com/#brokers" target="_blank" rel="noopener">hub.meshmonitoring.com</a>`;tell();
+}
+function bdraw(s){
+  const b=B.find(x=>x.k===s.parentElement.dataset.k);if(!BD||!b)return;
+  const W=s.clientWidth,H=s.clientHeight,t1=Date.now()/1000,t0=t1-range*3600,P=BD.points.filter(p=>p[0]>=t0);
+  if(P.length<2){s.innerHTML=`<text x="0" y="${H/2}">Collecting data…</text>`;return}
+  const mx=Math.max(1,...P.map(p=>p[b.i]).filter(v=>v!=null))*1.12,X=t=>(t-t0)/(t1-t0)*W,Y=v=>H-16-(v/mx)*(H-28);
+  let d='',a='',open=false;
+  P.forEach(p=>{const v=p[b.i];if(v==null){if(open){a+=`L${X(p[0]).toFixed(1)},${H-16}Z`;open=false}return}
+    const x=X(p[0]).toFixed(1),y=Y(v).toFixed(1);if(!open){d+=`M${x},${y}`;a+=`M${x},${H-16}L${x},${y}`;open=true}else{d+=`L${x},${y}`;a+=`L${x},${y}`}});
+  if(open)a+=`L${X(P[P.length-1][0]).toFixed(1)},${H-16}Z`;
+  const tl=h=>new Date((t1-h*3600)*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  s.innerHTML=`<line x1="0" x2="${W}" y1="${H-16}" y2="${H-16}" stroke="var(--line)"/><path d="${a}" fill="${b.c}" opacity=".16"/><path d="${d}" fill="none" stroke="${b.c}" stroke-width="2"/><text x="0" y="11">${fmt(Math.round(mx/1.12))} max</text><text x="0" y="${H-2}">${tl(range)}</text>${W>300?`<text x="${W/2}" y="${H-2}" text-anchor="middle">${tl(range/2)}</text>`:''}<text x="${W}" y="${H-2}" text-anchor="end">now</text>`;
+}
+document.querySelector('[role=group]').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){range=+b.dataset.r;bview()}});
+async function load(){try{const r=await fetch('https://hub.meshmonitoring.com/stats/brokers.json',{cache:'no-store'});const j=await r.json();if(j&&j.points){BD=j;bview()}}catch(e){$('#foot').textContent='Broker statistics are not available right now.'}}
+load();setInterval(load,60000);bview();
+}
+</script></body></html>
