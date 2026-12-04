@@ -13,7 +13,16 @@ One page for every Mesh Monitoring site: a signal map of all the dashboards, map
 | `public/embed/index.html` | The Embed widgets page with copy-paste code |
 | `public/embed/brokers.html` | Embeddable MQTT broker health widget |
 | `public/embed/map.html` | Embeddable signal map widget |
-| `stats/stats.js` | Collector behind `/stats/brokers.json` (runs as its own container) |
+| `public/embed/status.html` | Site status board (up/down and 24 h uptime for every hub site) |
+| `public/embed/chat.html` | Live mesh chat from MeshDash (YYC, Canadaverse, USA) |
+| `public/embed/glance.html` | One network at a glance: nodes, gateways, packets per hour |
+| `public/embed/talkers.html` | Top talkers on one network over 24 h |
+| `public/embed/meshcore.html` | MeshCore YYC repeaters, companions and rooms |
+| `public/embed/meshrf.html` | Latest messages the Mesh RF Gateway put on air |
+| `public/embed/badge.html` | One-line broker status badge |
+| `public/embed/w.css`, `w.js` | Shared look and helpers for the widgets |
+| `stats/stats.js` | Collector behind `/stats/*.json`: brokers, chat, glance, status, meshcore, meshrf (runs as its own container) |
+| `deploy/stats-compose.yml` | How the VPS runs the collector (it downloads `stats/stats.js` from this repo when it starts) |
 | `deploy/docker-compose.yml` | How the VPS serves `public/` |
 
 ## How it's deployed
@@ -28,7 +37,7 @@ So a push to `main` is live within about 2 minutes, with no redeploy.
 Two paths on the same hosts are served by other containers:
 
 - `/assets/` (logo and favicon) by `meshhub-assets`.
-- `/stats/brokers.json` by `meshhub-stats`, which runs `stats/stats.js`. It reads the broker addresses from its environment on the server, never from this repo.
+- `/stats/*.json` by `meshhub-stats`, which runs `stats/stats.js`. It reads the broker addresses from its environment on the server, never from this repo. After changing `stats/stats.js`, restart the `meshhub-stats` project so it downloads the new version.
 
 ## Adding a site
 
