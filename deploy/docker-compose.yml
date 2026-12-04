@@ -15,11 +15,14 @@ services:
         if [ ! -d /site/.git ]; then git clone -q --depth 1 https://github.com/wykweb/mesh-hub /site || exit 1; fi
         echo "mesh-hub at $$(git -C /site rev-parse --short HEAD)"
         while true; do
+          if timeout 60 git -C /site fetch -q --depth 1 origin main 2>/tmp/err; then
+            if [ "$$(git -C /site rev-parse HEAD)" != "$$(git -C /site rev-parse FETCH_HEAD)" ]; then
+              git -C /site reset -q --hard FETCH_HEAD && echo "updated to $$(git -C /site rev-parse --short HEAD)"
+            fi
+          else
+            echo "fetch failed or timed out: $$(cat /tmp/err)"
+          fi
           sleep 120
-          old=$$(git -C /site rev-parse HEAD)
-          git -C /site fetch -q --depth 1 origin main && git -C /site reset -q --hard origin/main
-          new=$$(git -C /site rev-parse HEAD)
-          [ "$$old" != "$$new" ] && echo "updated to $$(git -C /site rev-parse --short HEAD)"
         done
     volumes:
       - site:/site
