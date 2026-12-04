@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Top talkers</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.rk{font:700 18px "Barlow Semi Condensed",sans-serif;color:var(--mute)}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct{font:700 18px "Barlow Semi Condensed",sans-serif}
+.bar{grid-column:2/4;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title id="ttl">Top talkers</h2><span class="pill" id="net"></span></div>
+<p class="sub" data-title id="sub">Most packets sent in the last 24 hours (map reports not counted)</p>
+<ol id="list"><li class="empty">Loading…</li></ol>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+const { Q, esc, fmt, ago, since, start, foot } = MW;
+// options: net=YYC|Canadaverse|USA Mesh  n=10 (3-15)
+const COL = { YYC: 'var(--acc)', Canadaverse: 'var(--mc)', 'USA Mesh': 'var(--mt)' };
+const net = COL[Q.get('net')] ? Q.get('net') : 'YYC';
+const n = Math.min(15, Math.max(3, +Q.get('n') || 10));
+const p = document.getElementById('net'); p.textContent = net; p.style.setProperty('--c', COL[net]);
+start('talkers', 'glance.json', d => {
+  const g = d.nets[net], top = g.topTalkers24h.slice(0, n), mx = Math.max(1, ...top.map(t => t.count));
+  if (d.historyHours < 24) document.getElementById('sub') && (document.getElementById('sub').textContent = `Most packets sent in the last ${Math.max(1, d.historyHours)} h, building up to 24 h (map reports not counted)`);
+  document.getElementById('list').innerHTML = top.length ? top.map((t, i) => `<li><span class="rk">${i + 1}</span><span class="nm" title="${esc(t.name)}">${esc(t.name)}${t.short && t.short !== t.name ? ` <span class="lbl">${esc(t.short)}</span>` : ''}</span><span class="ct num" title="${t.count.toLocaleString()} packets">${fmt(t.count)}</span><span class="bar"><i style="width:${(100 * t.count / mx).toFixed(1)}%;background:${COL[net]}"></i></span></li>`).join('')
+    : '<li class="empty">No packets counted yet. The list fills in over the next few minutes.</li>';
+  foot(document.getElementById('foot'), d.updated, '', 'via MeshDash · hub.meshmonitoring.com');
+}, 120000);
+}
+</script></body></html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Mesh network at a glance</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.stats .card{padding:10px 12px}
+.fig{position:relative;height:96px;margin-top:10px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:500 11px Barlow,sans-serif;fill:var(--mute)}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title id="ttl">At a glance</h2><span class="pill" id="net" style="--c:var(--acc)"></span></div>
+<div class="stats" id="stats"><p class="empty">Loading…</p></div>
+<div class="card" style="margin-top:10px"><div class="lbl" id="figlbl">Packets per hour</div><div class="fig"><svg id="fig" role="img" aria-label="Packets per hour, last 24 hours"></svg></div></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+const { Q, esc, fmt, clock, start, foot } = MW;
+// options: net=YYC|Canadaverse|USA Mesh
+const COL = { YYC: 'var(--acc)', Canadaverse: 'var(--mc)', 'USA Mesh': 'var(--mt)' };
+const net = COL[Q.get('net')] ? Q.get('net') : 'YYC';
+document.getElementById('ttl').textContent = `${net === 'USA Mesh' ? 'USA Meshtastic' : net === 'YYC' ? 'YYC Meshtastic' : 'Canadaverse'} at a glance`;
+const p = document.getElementById('net'); p.textContent = net; p.style.setProperty('--c', COL[net]);
+let D = null;
+function draw() {
+  const s = document.getElementById('fig'); if (!D) return;
+  const g = D.nets[net], W = s.clientWidth, H = s.clientHeight, v = g.packetsPerHour, hrs = g.hours;
+  const have = v.map((x, i) => [x, hrs[i]]).filter(([, t]) => t >= D.updated - (D.historyHours + 1) * 3600);
+  if (have.length < 2) { s.innerHTML = `<text x="0" y="${H / 2}">Building the 24-hour history. Back in about an hour.</text>`; return; }
+  const mx = Math.max(1, ...have.map(h => h[0])) * 1.12, bw = W / have.length;
+  s.innerHTML = have.map(([x, t], i) => { const h = (x / mx) * (H - 28); return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(H - 16 - h).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${COL[net]}" opacity="${i === have.length - 1 ? .55 : .9}"><title>${clock(t)}: ${x.toLocaleString()} packets</title></rect>`; }).join('')
+    + `<text x="0" y="11">${fmt(Math.round(mx / 1.12))} max</text><text x="0" y="${H - 2}">${clock(have[0][1])}</text><text x="${W}" y="${H - 2}" text-anchor="end">now</text>`;
+}
+new ResizeObserver(draw).observe(document.getElementById('fig'));
+start('glance', 'glance.json', d => {
+  D = d; const g = d.nets[net];
+  const box = (n, l) => `<div class="card"><div class="big">${fmt(n)}</div><div class="lbl">${l}</div></div>`;
+  document.getElementById('stats').innerHTML = box(g.online6h, 'nodes online (6 h)') + box(g.heard24h, 'heard in 24 h') + box(g.gateways6h, 'MQTT gateways') + box(g.packetsLastHour, 'packets this hour') + box(g.chat24h, 'chat messages (24 h)');
+  document.getElementById('figlbl').textContent = `Packets per hour${d.historyHours < 24 ? ` (last ${Math.max(1, d.historyHours)} h, still building)` : ', last 24 h'}`;
+  draw();
+  foot(document.getElementById('foot'), d.updated, '', 'via MeshDash · hub.meshmonitoring.com');
+}, 120000);
+}
+</script></body></html>

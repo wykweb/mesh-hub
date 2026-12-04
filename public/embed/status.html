@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Mesh Monitoring site status</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.sum{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:6px}
+.s{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:7px 11px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 9px;align-items:center;text-decoration:none}
+.s:hover{border-color:var(--mute)}
+.s .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s .up{font-size:12.5px;color:var(--mute);text-align:right;white-space:nowrap}
+.s .lbl{grid-column:2/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s.paused{opacity:.55}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title>Mesh Monitoring status</h2></div>
+<div class="sum" id="sum"></div>
+<div class="grid" id="grid"><p class="empty">Checking sites…</p></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+const { Q, esc, ago, since, start, foot } = MW;
+// options: paused=0 hides paused sites   sites=meshdash,cartoyyc,...  (only these, by hub id)
+const hidePaused = Q.get('paused') === '0';
+const only = (Q.get('sites') || '').split(',').map(s => s.trim()).filter(Boolean);
+const C = { up: 'var(--mt)', down: 'var(--acc)', paused: 'var(--mute)' };
+const L = { up: 'up', down: 'not answering', paused: 'paused' };
+start('status', 'status.json', d => {
+  let s = d.sites.filter(x => (!hidePaused || !x.paused) && (!only.length || only.includes(x.id)));
+  const running = s.filter(x => !x.paused), up = running.filter(x => x.state === 'up').length;
+  document.getElementById('sum').innerHTML = `<span class="big">${up}<span class="lbl" style="font-size:15px"> / ${running.length} up</span></span>`
+    + (running.length - up ? `<span class="pill" style="--c:var(--acc)">${running.length - up} not answering</span>` : `<span class="pill" style="--c:var(--mt)">all running sites up</span>`)
+    + (s.length - running.length ? `<span class="lbl">${s.length - running.length} paused</span>` : '');
+  const order = { down: 0, up: 1, paused: 2 };
+  s = s.slice().sort((a, b) => order[a.state] - order[b.state]);
+  document.getElementById('grid').innerHTML = s.map(x => `<a class="s ${x.state}" href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.name)}: ${L[x.state]}${x.ms ? ', ' + x.ms + ' ms' : ''}">
+    <span class="dot" style="background:${C[x.state]}"></span><span class="nm">${esc(x.name)}</span>
+    <span class="up num">${x.paused ? 'paused' : x.minutes >= 60 ? x.uptime24h + '%' : '…'}</span>
+    <span class="lbl">${x.state === 'up' ? (x.signIn ? 'up · sign-in' : 'up') + (x.ms ? ' · ' + x.ms + ' ms' : '') : x.state === 'down' ? 'not answering' + (x.lastUp ? ' · last up ' + ago(since(x.lastUp)) + ' ago' : '') : 'paused for now'}</span></a>`).join('');
+  foot(document.getElementById('foot'), d.updated, '#sites', 'Checked every minute · hub.meshmonitoring.com');
+}, 60000);
+}
+</script></body></html>

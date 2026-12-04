@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Live mesh chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.list{display:flex;flex-direction:column;gap:8px;max-height:var(--max,none);overflow-y:auto}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--mute)}
+.meta b{color:var(--ink);font-size:14px}
+.meta .when{margin-left:auto}
+.txt{margin-top:3px;overflow-wrap:anywhere;white-space:pre-wrap}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title id="ttl">Live mesh chat</h2></div>
+<div class="list" id="list"><p class="empty">Loading chat…</p></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+const { Q, esc, ago, since, clock, start, foot } = MW;
+// options: net=YYC|Canadaverse|USA Mesh|all  chan=LongFast,TMNT  n=15 (5-50)  max=400 (scroll height in px)
+const NETS = { YYC: { c: 'var(--acc)', label: 'YYC' }, Canadaverse: { c: 'var(--mc)', label: 'Canadaverse' }, 'USA Mesh': { c: 'var(--mt)', label: 'USA' } };
+const net = Q.get('net') && NETS[Q.get('net')] ? Q.get('net') : 'all';
+const chans = (Q.get('chan') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const n = Math.min(50, Math.max(5, +Q.get('n') || 15));
+if (+Q.get('max') >= 150) document.documentElement.style.setProperty('--max', +Q.get('max') + 'px');
+document.getElementById('ttl').textContent = net === 'all' ? 'Live mesh chat' : `Live mesh chat · ${NETS[net].label}`;
+start('chat', 'chat.json', d => {
+  let m = d.messages.filter(x => (net === 'all' || x.net === net) && (!chans.length || chans.includes(String(x.chan).toLowerCase())));
+  m = m.slice(-n).reverse();
+  document.getElementById('list').innerHTML = m.length ? m.map(x => {
+    const nt = NETS[x.net] || { c: 'var(--mute)', label: x.net };
+    return `<article class="msg"><div class="meta"><span class="pill" style="--c:${nt.c}">${esc(nt.label)}</span><span>#${esc(x.chan)}</span><b>${esc(x.from)}</b><time class="when" datetime="${new Date(x.t * 1000).toISOString()}" title="${clock(x.t)}">${ago(since(x.t))} ago</time></div><div class="txt">${esc(x.text)}</div></article>`;
+  }).join('') : '<p class="empty">No messages on this selection yet.</p>';
+  foot(document.getElementById('foot'), d.updated, '', 'via MeshDash · hub.meshmonitoring.com');
+}, 60000);
+}
+</script></body></html>

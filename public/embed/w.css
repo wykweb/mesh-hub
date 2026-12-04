@@ -1,0 +1,26 @@
+/* Shared look for the Mesh Monitoring embeddable widgets */
+:root{--bg:#0d1f1b;--card:#11201d;--ink:#e6efec;--mute:#93a8a1;--line:#22352f;--mt:#24a866;--mc:#2f6fe4;--acc:#ff6a3d;--warn:#e0a106}
+:root.light{--bg:#f3f6f4;--card:#fff;--ink:#0f1f1c;--mute:#53665f;--line:#d6e0dc}
+:root.clear{--bg:transparent}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;margin:0;line-height:1.1}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.wrap{padding:14px}
+.top{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}
+.top h2{font-size:22px;margin-right:auto}
+.sub{color:var(--mute);font-size:13px;margin:-6px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.chip{height:34px;padding:0 13px;border-radius:17px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13.5px Barlow,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:root.clear .chip[aria-pressed=true]{color:#0d1f1b}
+.chip:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.pill{font:600 12px Barlow,sans-serif;padding:2px 9px;border-radius:20px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);white-space:nowrap}
+.big{font:700 30px/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font-size:12.5px;color:var(--mute)}
+.num{font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);padding:8px 2px}
+.foot{font-size:12px;color:var(--mute);padding:8px 2px 0;text-align:right}
+.foot a{color:var(--mute)}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>MeshCore YYC</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.stats .card{padding:10px 12px}
+ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px}
+li{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:6px 11px;display:flex;gap:8px;align-items:center;font-size:14px}
+li .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title>MeshCore YYC</h2><div role="group" aria-label="Time window" id="win"><button class="chip" data-w="lastHour">1 h</button> <button class="chip" data-w="last24h">24 h</button> <button class="chip" data-w="last7d">7 days</button></div></div>
+<div class="stats" id="stats"><p class="empty">Loading…</p></div>
+<div id="recent"></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+const { Q, esc, fmt, ago, since, start, foot } = MW;
+// options: window=1h|24h|7d   recent=0 hides the recently heard list
+const WMAP = { '1h': 'lastHour', '24h': 'last24h', '7d': 'last7d' };
+let w = WMAP[Q.get('window')] || 'last24h';
+const showRecent = Q.get('recent') !== '0';
+const RC = { repeater: 'var(--mc)', companion: 'var(--mt)', room: 'var(--warn)' };
+let D = null;
+function render(d) {
+  D = d;
+  document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === w));
+  const c = d[w], box = (n, l, col) => `<div class="card"><div class="big" style="color:${col || 'inherit'}">${fmt(n)}</div><div class="lbl">${l}</div></div>`;
+  document.getElementById('stats').innerHTML = box(c.repeater, 'repeaters', RC.repeater) + box(c.companion, 'companions', RC.companion) + box(c.room, 'rooms', RC.room)
+    + box(d.observers24h, 'observers (24 h)') + (d.stats ? box(d.stats.totalPackets, 'packets (24 h)') : '');
+  document.getElementById('recent').innerHTML = showRecent ? `<ul aria-label="Recently heard">${d.recent.slice(0, 8).map(n => `<li><span class="dot" style="background:${RC[n.role] || 'var(--mute)'}" title="${esc(n.role)}"></span><span class="nm" title="${esc(n.name)}">${esc(n.name)}</span><span class="lbl">${ago(since(n.lastSeen))}</span></li>`).join('')}</ul>` : '';
+  foot(document.getElementById('foot'), d.updated, '', 'via YYC Krabs Lagoon · hub.meshmonitoring.com');
+}
+const h = start('meshcore', 'meshcore.json', render, 120000);
+document.getElementById('win').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { w = b.dataset.w; h.rerender(); } });
+}
+</script></body></html>

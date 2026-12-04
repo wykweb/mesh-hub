@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Mesh RF Gateway relay feed</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.list{display:flex;flex-direction:column;gap:7px;max-height:var(--max,none);overflow-y:auto}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--mute)}
+.meta b{color:var(--ink);font-size:13.5px}.meta .when{margin-left:auto}
+.txt{margin-top:2px;overflow-wrap:anywhere}.txt.data{color:var(--mute);font-style:italic}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title>Mesh RF Gateway</h2><span class="pill" id="rate" style="--c:var(--mt)"></span></div>
+<p class="sub" data-title>US Meshtastic messages relayed from MQTT onto the air in Calgary</p>
+<div class="list" id="list"><p class="empty">Loading…</p></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+const { Q, esc, ago, since, clock, start } = MW;
+// options: n=10 (3-40)  data=1 also shows binary/forwarded packets  max=400 (scroll height in px)
+const n = Math.min(40, Math.max(3, +Q.get('n') || 10)), showData = Q.get('data') === '1';
+if (+Q.get('max') >= 150) document.documentElement.style.setProperty('--max', +Q.get('max') + 'px');
+start('meshrf', 'meshrf.json', d => {
+  document.getElementById('rate').textContent = `${d.injectedLastHour} on air in the last hour`;
+  const rows = d.latest.filter(r => showData || !r.data).slice(0, n);
+  document.getElementById('list').innerHTML = rows.length ? rows.map(r => `<article class="msg"><div class="meta"><span>${esc(r.chan)}</span><b>${esc(r.from)}</b>${r.t ? `<time class="when" title="${clock(r.t)}">${ago(since(r.t))} ago</time>` : ''}</div><div class="txt${r.data ? ' data' : ''}">${r.data ? 'data packet' : esc(r.text)}</div></article>`).join('')
+    : '<p class="empty">Nothing relayed recently.</p>';
+  document.getElementById('foot').innerHTML = `Updated ${ago(since(d.updated))} ago · <a href="https://meshrf.meshmonitoring.com/history" target="_blank" rel="noopener">full relay history</a>`;
+}, 60000);
+}
+</script></body></html>
