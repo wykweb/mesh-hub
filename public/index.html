@@ -252,7 +252,7 @@ function cards(){
   const list=S.filter(s=>(filter==='All'||(filter==='Running'&&!s.paused)||(filter==='Paused'&&s.paused)||s.net.includes(filter)||s.g===filter||(filter==='Home-hosted'&&s.home))&&(!q||(s.name+s.url+s.d+s.area).toLowerCase().includes(q)));
   const groups=[...new Set(list.map(s=>s.g))];
   $('#cards').innerHTML=list.length?groups.map(g=>`<h3 class="grp">${esc(g)}</h3><div class="grid">${list.filter(s=>s.g===g).map(s=>`
-    <article class="card"${s.paused?' style="opacity:.72"':''}><h3><span class="st ${status[s.id]||''}" title="${status[s.id]==='up'?'Answering':status[s.id]==='down'?'No answer':'Not checked'}"></span>${esc(s.name)}</h3>
+    <article class="card"${s.paused?' style="opacity:.72"':''}><h3><span class="st ${status[s.id]||''}" title="${s.paused?'Paused':status[s.id]==='up'?'Up'+(upt[s.id]&&upt[s.id].minutes>=60?' · '+upt[s.id].uptime24h+'% in 24 h':''):status[s.id]==='down'?'Not answering':'Checking…'}"></span>${esc(s.name)}</h3>
     <div class="url">${esc(host(s.url))}</div>
     <div class="tags">${s.net.map(n=>tag(n,n==='Meshtastic'?'var(--mt)':'var(--mc)')).join('')}${tag(s.area,'var(--mute)')}${s.test?tag('Test','var(--acc)'):''}${s.lock?tag('Sign-in','var(--acc)'):''}${s.paused?tag('Paused','var(--mute)'):''}</div>
     <p>${esc(s.d)}</p>
@@ -280,15 +280,15 @@ function renderWall(){
 $('#pick').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const id=b.dataset.w;wall=wall.includes(id)?wall.filter(x=>x!==id):[...wall,id];store.set('hubWall',wall);renderWall()});
 document.querySelector('.cols').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cols=+b.dataset.c;store.set('hubCols',cols);renderWall()});
 
-/* reachability check (only where the page may reach other sites) */
+/* site status from the hub's own checks (every minute, server side) */
+const upt={};
 async function check(){
-  if(sandboxed){$('#statusnote').textContent='Status dots light up when this page runs on your own domain: green answers, orange gives no answer.';return}
-  $('#statusnote').textContent='Checking which sites answer…';
-  await Promise.all(S.filter(s=>!s.paused).map(async s=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
-    try{await fetch(s.url,{mode:'no-cors',cache:'no-store',signal:c.signal});status[s.id]='up'}catch(e){status[s.id]='down'}clearTimeout(t)}));
-  const up=S.filter(s=>status[s.id]==='up').length,nl=S.filter(s=>!s.paused).length;
-  $('#statusnote').textContent=`${up} of ${nl} running sites answered at ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}.`;
-  cards();
+  try{const j=await (await fetch('/stats/status.json',{cache:'no-store'})).json();
+    j.sites.forEach(x=>{status[x.id]=x.state==='up'?'up':x.state==='down'?'down':'';upt[x.id]=x});
+    const nl=j.sites.filter(x=>!x.paused),up=nl.filter(x=>x.state==='up').length;
+    $('#statusnote').innerHTML=`${up} of ${nl.length} running sites are up, checked by the hub every minute. <a href="/embed/#w-status">Embed the status board</a>`;
+    cards();
+  }catch(e){$('#statusnote').textContent=sandboxed?'Status dots light up on hub.meshmonitoring.com.':'Site status is not available right now.'}
 }
 /* broker health */
 const B=[{k:'yyc',name:'YYC (mine)',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'}];
@@ -337,7 +337,7 @@ async function bload(){
 }
 bload();setInterval(bload,60000);
 
-cards();renderWall();check();setInterval(check,300000);
+cards();renderWall();check();setInterval(check,60000);
 }
 </script>
 </body>
