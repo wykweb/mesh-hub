@@ -573,9 +573,12 @@ async function unified() {
       uni.chans = (c || []).map(x => [x.name, (x.sources || []).length]); uni.chansAt = now;
     }
   } catch (e) { log('unified channels', e.message); }
-  for (let i = 0; i < 2 && uni.chans.length; i++) {                                     // channel rotation
-    const [name] = uni.chans[uni.rot % uni.chans.length]; uni.rot = (uni.rot + 1) % uni.chans.length;
-    try { uniAdd(await q(`/api/unified/messages?channel=${encodeURIComponent(name)}&limit=20`, 25000)); } catch (e) { log('unified channel', name, e.message); }
+  // channel rotation: channels never fetched go first, 6 a minute; after that 2 a minute
+  uni.done = uni.done || {};
+  const fresh = uni.chans.map(c => c[0]).filter(c => !uni.done[c]);
+  const batch = fresh.length ? fresh.slice(0, 6) : [0, 1].map(() => { const c = uni.chans[uni.rot % uni.chans.length][0]; uni.rot = (uni.rot + 1) % uni.chans.length; return c; });
+  for (const name of uni.chans.length ? batch : []) {
+    try { uniAdd(await q(`/api/unified/messages?channel=${encodeURIComponent(name)}&limit=20`, 25000)); uni.done[name] = now; } catch (e) { log('unified channel', name, e.message); }
   }
   try {
     if (!uniSources || now - uniSources.at > 600) {
