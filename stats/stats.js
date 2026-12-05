@@ -122,7 +122,7 @@ async function brokers() {
     row.push(mpm, up, lat[i]);
     nowOut[n.k] = {
       status, up, mpm, connectMs: lat[i],
-      lastMessageSecondsAgo: n.own ? (rf.last ? Math.round((now - rf.last) / 1000) : null) : h && h.lastMessageSecondsAgo ? h.lastMessageSecondsAgo[n.key] ?? null : null,
+      lastMessageSecondsAgo: n.own ? (rf.last ? Math.max(0, Math.round((now - rf.last) / 1000)) : null) : h && h.lastMessageSecondsAgo ? h.lastMessageSecondsAgo[n.key] ?? null : null,
       disconnects24h: n.own ? (env.RF_HOST ? rf.drops.length : null) : h && h.disconnects24h ? h.disconnects24h[n.key] ?? null : null,
     };
   });
