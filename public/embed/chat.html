@@ -18,21 +18,24 @@
 <script>
 {
 const { Q, esc, ago, since, clock, start, foot } = MW;
-// options: net=YYC|Canadaverse|USA Mesh|all  chan=LongFast,TMNT  n=15 (5-50)  max=400 (scroll height in px)
-const NETS = { YYC: { c: 'var(--acc)', label: 'YYC' }, Canadaverse: { c: 'var(--mc)', label: 'Canadaverse' }, 'USA Mesh': { c: 'var(--mt)', label: 'USA' } };
-const net = Q.get('net') && NETS[Q.get('net')] ? Q.get('net') : 'all';
-const chans = (Q.get('chan') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+// options: net= (Meshtastic: all three, the default) | YYC | Canadaverse | USA Mesh | MeshCore (YYC) | all (Meshtastic and MeshCore)
+//          chan=LongFast,#bot  n=15 (5-50)  max=400 (scroll height in px)
+const NETS = { YYC: { c: 'var(--acc)', label: 'YYC' }, Canadaverse: { c: 'var(--mc)', label: 'Canadaverse' }, 'USA Mesh': { c: 'var(--mt)', label: 'USA' }, MeshCore: { c: '#9b6be6', label: 'MeshCore YYC' } };
+const MT = ['YYC', 'Canadaverse', 'USA Mesh'];
+const net = Q.get('net') === 'all' ? 'all' : Q.get('net') && NETS[Q.get('net')] ? Q.get('net') : 'mt';
+const norm = c => String(c).trim().toLowerCase().replace(/^#/, '');
+const chans = (Q.get('chan') || '').split(',').map(norm).filter(Boolean);
 const n = Math.min(50, Math.max(5, +Q.get('n') || 15));
 if (+Q.get('max') >= 150) document.documentElement.style.setProperty('--max', +Q.get('max') + 'px');
-document.getElementById('ttl').textContent = net === 'all' ? 'Live mesh chat' : `Live mesh chat · ${NETS[net].label}`;
+document.getElementById('ttl').textContent = net === 'mt' ? 'Live Meshtastic chat' : net === 'all' ? 'Live mesh chat' : `Live mesh chat · ${NETS[net].label}`;
 start('chat', 'chat.json', d => {
-  let m = d.messages.filter(x => (net === 'all' || x.net === net) && (!chans.length || chans.includes(String(x.chan).toLowerCase())));
+  let m = d.messages.filter(x => (net === 'all' || (net === 'mt' ? MT.includes(x.net) : x.net === net)) && (!chans.length || chans.includes(norm(x.chan))));
   m = m.slice(-n).reverse();
   document.getElementById('list').innerHTML = m.length ? m.map(x => {
     const nt = NETS[x.net] || { c: 'var(--mute)', label: x.net };
-    return `<article class="msg"><div class="meta"><span class="pill" style="--c:${nt.c}">${esc(nt.label)}</span><span>#${esc(x.chan)}</span><b>${esc(x.from)}</b><time class="when" datetime="${new Date(x.t * 1000).toISOString()}" title="${clock(x.t)}">${ago(since(x.t))} ago</time></div><div class="txt">${esc(x.text)}</div></article>`;
+    return `<article class="msg"><div class="meta"><span class="pill" style="--c:${nt.c}">${esc(nt.label)}</span><span>${esc(String(x.chan).startsWith('#') ? x.chan : '#' + x.chan)}</span><b>${esc(x.from)}</b>${x.heard ? `<span title="Heard by ${x.heard} observers">heard by ${x.heard}</span>` : ''}<time class="when" datetime="${new Date(x.t * 1000).toISOString()}" title="${clock(x.t)}">${ago(since(x.t))} ago</time></div><div class="txt">${esc(x.text)}</div></article>`;
   }).join('') : '<p class="empty">No messages on this selection yet.</p>';
-  foot(document.getElementById('foot'), d.updated, '', 'via MeshDash · hub.meshmonitoring.com');
+  foot(document.getElementById('foot'), d.updated, '', net === 'MeshCore' ? 'via live.meshcore.ca · hub.meshmonitoring.com' : net === 'all' ? 'via MeshDash and live.meshcore.ca · hub.meshmonitoring.com' : 'via MeshDash · hub.meshmonitoring.com');
 }, 60000);
 }
 </script></body></html>

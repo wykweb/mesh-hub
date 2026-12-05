@@ -3,7 +3,8 @@
 // from the container's environment on the server, never from this repo.
 //
 //   /stats/brokers.json   broker health every minute (MeshDash /health + TCP connect time), 48 h
-//   /stats/chat.json      latest mesh chat (YYC, Canadaverse, USA) from MeshDash, muted senders already removed
+//   /stats/chat.json      latest mesh chat: Meshtastic YYC, Canadaverse, USA from MeshDash (muted senders already
+//                         removed) and MeshCore YYC public channels from live.meshcore.ca
 //   /stats/glance.json    per network: nodes online/heard, gateways, packets per hour (24 h), top talkers
 //   /stats/status.json    up/down and 24 h uptime for every site on the hub
 //   /stats/meshcore.json  YYC MeshCore repeaters, companions and rooms (from the YYC Krabs Lagoon snapshot)
@@ -119,7 +120,7 @@ async function meshdash() {
     const n = byNum.get(c.from);
     return { t: sec(c.t), net: c.net, chan: c.chan, from: nodeName(n) || ('!' + (c.from >>> 0).toString(16).padStart(8, '0')), short: n && n.short || null, text: c.text };
   });
-  publish('chat', { updated: sec(now), nets: MD_NETS, messages: chat });
+  mdChat = chat; publishChat();
 
   // glance per network
   const hourKeys = [];
@@ -150,6 +151,39 @@ async function meshdash() {
   const historyHours = Math.min(24, Math.max(0, Math.round((now - (Math.min(...Object.keys(mst.hours).map(Number)) || now)) / HOUR)));
   publish('glance', { updated: sec(now), historyHours, note: 'Packets and talkers are counted by the hub from MeshDash, starting when the hub began collecting.', nets: glance });
   saveState('meshdash.state', mst);
+}
+
+/* ---------------- MeshCore YYC chat from live.meshcore.ca ---------------- */
+// Public YYC channels only (the API's keyKnown channels). Polite: the channel list every 2 min,
+// messages only for channels with new activity, at most 8 channels per round.
+const MCAPI = env.MESHCORE_API || 'https://live.meshcore.ca/api/v1';
+let mdChat = [], mcMsgs = new Map(), mcSeen = {};          // packetHash -> message; channel id -> lastSeen fetched
+function publishChat() {
+  const mc = [...mcMsgs.values()].sort((a, b) => a.t - b.t).slice(-150);
+  const all = mdChat.concat(mc).sort((a, b) => a.t - b.t);
+  publish('chat', { updated: sec(Date.now()), nets: [...MD_NETS, 'MeshCore'], messages: all });
+}
+async function meshcoreChat() {
+  let ch;
+  try { ch = (await get(`${MCAPI}/channels?iata=YYC&limit=200&keyKnown=true`)).body.items || []; }
+  catch (e) { log('meshcore channels failed', e.message); return; }
+  const now = Date.now();
+  const due = ch.filter(c => c.lastSeen && now - c.lastSeen < 7 * 24 * HOUR && c.lastSeen !== mcSeen[c.id])
+    .sort((a, b) => b.lastSeen - a.lastSeen).slice(0, 8);
+  for (const c of due) {
+    try {
+      const items = (await get(`${MCAPI}/channels/${c.id}/messages?iatas=YYC&limit=30`)).body.items || [];
+      for (const m of items) {
+        if (!m.packetHash || m.content == null) continue;
+        mcMsgs.set(String(m.packetHash), { t: sec(m.sentAt || now), net: 'MeshCore', chan: c.name, from: m.senderName || 'unknown', short: null, text: String(m.content), heard: m.observationCount || null });
+      }
+      mcSeen[c.id] = c.lastSeen;
+    } catch (e) { log('meshcore messages failed', c.name, e.message); }
+  }
+  const cut = sec(now) - 7 * 86400;
+  for (const [k, m] of mcMsgs) if (m.t < cut) mcMsgs.delete(k);
+  if (mcMsgs.size > 600) [...mcMsgs.entries()].sort((a, b) => a[1].t - b[1].t).slice(0, mcMsgs.size - 600).forEach(([k]) => mcMsgs.delete(k));
+  publishChat();
 }
 
 /* ---------------- site status for every hub site ---------------- */
@@ -253,4 +287,5 @@ every(status, 60000, 'status');
 every(meshrf, 60000, 'meshrf');
 every(meshdash, 120000, 'meshdash');
 every(meshcore, 120000, 'meshcore');
+every(meshcoreChat, 120000, 'meshcoreChat');
 setInterval(readSites, 30 * 60000);

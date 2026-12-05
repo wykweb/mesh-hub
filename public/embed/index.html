@@ -19,6 +19,7 @@ section+section{border-top:1px solid var(--line)}h2{font-size:30px}.sub{color:va
 .opts{display:grid;gap:12px;align-content:start}
 .opt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.opt>b{width:100%;font-size:14px;color:var(--mute);font-weight:600}
 .opt label{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:20px;background:var(--card);cursor:pointer;font-weight:500}
+.optrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px;width:100%}.optrow .lbl2{flex:0 0 92px;font-size:13px;font-weight:600;color:var(--mute)}@media(max-width:520px){.optrow .lbl2{flex-basis:100%}}
 .jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.jump a{color:#eaf4f0;background:#ffffff14;border:1px solid #ffffff26;border-radius:16px;padding:4px 12px;text-decoration:none;font-weight:500;font-size:14px}.jump a:hover{background:#ffffff26}
 .opt input[type=text]{height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink);font:inherit;width:min(100%,260px)}
 section[id]{scroll-margin-top:90px}
@@ -96,8 +97,8 @@ const NET1=[['YYC','YYC'],['Canadaverse','Canadaverse'],['USA Mesh','USA']];
 const W=[
  {id:'status',t:'Site status board',d:'Up or down for every Mesh Monitoring site, with 24-hour uptime and answer time. Checked by the hub every minute; paused sites are shown as paused.',h:520,
   o:[{k:'paused',ty:'check',v:'0',l:'Hide paused sites'}]},
- {id:'chat',t:'Live mesh chat',d:'The latest chat messages from the YYC, Canadaverse and USA Meshtastic networks, as shown on MeshDash. View-only; senders muted on MeshDash stay hidden.',h:560,
-  o:[{k:'net',ty:'radio',c:NET,l:'Network'},{k:'n',ty:'number',min:5,max:50,def:15,l:'Messages shown'},{k:'chan',ty:'text',l:'Only these channels (optional)',ph:'LongFast, TMNT'},{k:'max',ty:'number',min:150,max:1200,def:0,step:50,l:'Scroll after (px, 0 = no limit)'}]},
+ {id:'chat',t:'Live mesh chat',d:'The latest chat from the YYC, Canadaverse and USA Meshtastic networks (as on MeshDash) and from the public YYC MeshCore channels (from live.meshcore.ca). View-only; senders muted on MeshDash stay hidden.',h:560,
+  o:[{k:'net',ty:'radio2',rows:[['Meshtastic',[['','All Meshtastic'],['YYC','YYC'],['Canadaverse','Canadaverse'],['USA Mesh','USA']]],['MeshCore',[['MeshCore','MeshCore YYC'],['all','Everything (Meshtastic and MeshCore)']]]],l:'Network'},{k:'n',ty:'number',min:5,max:50,def:15,l:'Messages shown'},{k:'chan',ty:'text',l:'Only these channels (optional)',ph:'LongFast, TMNT, #bot'},{k:'max',ty:'number',min:150,max:1200,def:0,step:50,l:'Scroll after (px, 0 = no limit)'}]},
  {id:'glance',t:'Network at a glance',d:'Nodes online, nodes heard, MQTT gateways, packets this hour and chat for one network, with packets per hour over the last 24 hours. Sized for a sidebar.',h:330,
   o:[{k:'net',ty:'radio',c:NET1,l:'Network'}]},
  {id:'talkers',t:'Top talkers',d:'The nodes that sent the most packets on one network in the last 24 hours. Map reports are left out so one flooding node does not fill the list.',h:560,
@@ -112,6 +113,7 @@ const W=[
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ctl=(w,o)=>{const nm=w.id+'-'+o.k;
   if(o.ty==='radio')return `<div class="opt"><b>${o.l}</b>${o.c.map(([v,l],i)=>`<label><input type="radio" name="${nm}" value="${esc(v)}"${i?'':' checked'}> ${l}</label>`).join('')}</div>`;
+  if(o.ty==='radio2')return `<div class="opt"><b>${o.l}</b>${o.rows.map(([rl,cs],ri)=>`<div class="optrow"><span class="lbl2">${rl}</span>${cs.map(([v,l],i)=>`<label><input type="radio" name="${nm}" value="${esc(v)}"${ri||i?'':' checked'}> ${l}</label>`).join('')}</div>`).join('')}</div>`;
   if(o.ty==='check')return `<div class="opt"><b>&nbsp;</b><label><input type="checkbox" name="${nm}" value="${o.v}"> ${o.l}</label></div>`;
   if(o.ty==='number')return `<div class="opt"><b>${o.l}</b><input type="number" name="${nm}" min="${o.min}" max="${o.max}" step="${o.step||1}" value="${o.def}" aria-label="${esc(o.l)}"></div>`;
   return `<div class="opt"><b>${o.l}</b><input type="text" name="${nm}" placeholder="${esc(o.ph||'')}" aria-label="${esc(o.l)}"></div>`};
