@@ -578,7 +578,7 @@ async function unified() {
   const fresh = uni.chans.map(c => c[0]).filter(c => !uni.done[c]);
   const batch = fresh.length ? fresh.slice(0, 6) : [0, 1].map(() => { const c = uni.chans[uni.rot % uni.chans.length][0]; uni.rot = (uni.rot + 1) % uni.chans.length; return c; });
   for (const name of uni.chans.length ? batch : []) {
-    try { uniAdd(await q(`/api/unified/messages?channel=${encodeURIComponent(name)}&limit=20`, 25000)); uni.done[name] = now; } catch (e) { log('unified channel', name, e.message); }
+    try { const rows = await q(`/api/unified/messages?channel=${encodeURIComponent(name)}&limit=20`, 25000); uniAdd(rows); uni.done[name] = now; uni.lastCh = [name, Array.isArray(rows) ? rows.length : typeof rows]; } catch (e) { log('unified channel', name, e.message); }
   }
   try {
     if (!uniSources || now - uniSources.at > 600) {
@@ -596,7 +596,7 @@ async function unified() {
   saveState('unified.json', uni);
   const all = Object.values(uni.msgs).sort((x, y) => x.t - y.t), day = all.filter(m => now - m.t < 86400);
   const channels = uni.chans.map(([name, n]) => [name, n]);
-  publish('unified', { updated: now, up: !!uniOk && now - uniOk < 300, url: UNI_BASE + '/unified/messages', channels,
+  publish('unified', { updated: now, up: !!uniOk && now - uniOk < 300, url: UNI_BASE + '/unified/messages', channels, sweep: { done: Object.keys(uni.done || {}).length, of: uni.chans.length, last: uni.lastCh || null },
     stats: { chat24h: day.length, senders24h: new Set(day.map(m => m.from)).size, channels24h: new Set(day.map(m => m.chan)).size,
       sources: uniSources ? uniSources.enabled : null, heardBy24h: new Set(day.flatMap(m => m.src)).size },
     messages: all.slice(-200) });
