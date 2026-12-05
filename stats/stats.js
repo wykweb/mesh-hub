@@ -577,7 +577,8 @@ http.createServer((req, res) => {
 }).listen(8080, () => log('listening'));
 
 const every = (fn, ms, name) => { let busy = false; const run = async () => { if (busy) return; busy = true; try { await fn(); } catch (e) { log(name, 'error', e.message); } busy = false; }; run(); setInterval(run, ms); };
-every(brokers, 60000, 'brokers');
+// first broker reading 20 s after start, so the Mesh RF Gateway login has finished (no false 'offline' on restarts)
+setTimeout(() => every(brokers, 60000, 'brokers'), 20000);
 every(status, 60000, 'status');
 every(meshrf, 60000, 'meshrf');
 every(meshdash, 120000, 'meshdash');
