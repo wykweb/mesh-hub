@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Potato Mesh YYC</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+:root{--pmt:var(--mt);--pmc:#9b6be6}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);gap:10px;margin:0 0 10px}
+@media(max-width:560px){.hero{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.big{font:700 34px/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.big small{font:500 13px Barlow,sans-serif;color:var(--mute);margin-left:5px}
+.split{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:13.5px}
+.split div{display:flex;align-items:center;gap:7px}.split b{margin-left:auto;font-variant-numeric:tabular-nums}
+.dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+.chart svg{width:100%;height:120px;display:block}
+.chart text{font-size:11px;fill:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 10px}
+.grid .card span{display:block;font-size:12.5px;color:var(--mute)}
+.grid .card b{font:700 22px/1.1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.grid .card em{font-style:normal;font-size:12px;color:var(--mute)}
+.roles{display:flex;flex-wrap:wrap;gap:6px}
+.roles span{font-size:12.5px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 8px}
+.chans{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:0 0 10px}
+.chans button{white-space:nowrap}
+.badge{font:700 10.5px Barlow,sans-serif;padding:1px 5px;border-radius:5px;color:#fff}
+.b-meshtastic{background:var(--pmt)}.b-meshcore{background:var(--pmc)}
+.list{display:flex;flex-direction:column;gap:7px;max-height:var(--max,none);overflow-y:auto}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--mute)}
+.meta b{color:var(--ink);font-size:14px}.meta .when{margin-left:auto}
+.txt{margin-top:3px;overflow-wrap:anywhere;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tw{overflow-x:auto}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title>Potato Mesh YYC</h2></div>
+<div class="tabs" id="tabs" role="tablist" aria-label="View"></div>
+<div id="body"><p class="empty">Loading…</p></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+// options: view=overview|chat|nodes (which tab opens)  tabs=0 locks to that view
+//          chan=TMNT (chat opens on this channel)  n=20 (5-60)  max=500 (scroll height in px)
+const { Q, esc, fmt, ago, since, clock, start } = MW;
+const VIEWS = [['overview', 'Overview'], ['chat', 'Chat'], ['nodes', 'Nodes']];
+let view = VIEWS.some(v => v[0] === Q.get('view')) ? Q.get('view') : 'overview';
+const tabs = Q.get('tabs') !== '0';
+const n = Math.min(60, Math.max(5, +Q.get('n') || 20));
+if (+Q.get('max') >= 150) document.documentElement.style.setProperty('--max', +Q.get('max') + 'px');
+const norm = c => String(c).trim().toLowerCase().replace(/^#/, '');
+let chan = Q.get('chan') ? norm(Q.get('chan')) : '', D = null;
+const PN = { meshtastic: 'Meshtastic', meshcore: 'MeshCore' };
+const badge = p => `<span class="badge b-${esc(p)}" title="${esc(PN[p] || p)}">${p === 'meshcore' ? 'MC' : 'M'}</span>`;
+function chart(act) {
+  if (!act || !act.length) return '<p class="empty">Collecting…</p>';
+  const W = 600, H = 120, mx = Math.max(1, ...act.map(b => b[1] + b[2])), bw = W / act.length;
+  const bars = act.map((b, i) => { const x = i * bw + 1, h1 = (b[1] / mx) * (H - 22), h2 = (b[2] / mx) * (H - 22);
+    return `<rect x="${x.toFixed(1)}" y="${(H - 16 - h1).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${h1.toFixed(1)}" fill="var(--pmt)"><title>${new Date(b[0] * 1000).toLocaleTimeString([], { hour: 'numeric' })}: Meshtastic ${b[1]}, MeshCore ${b[2]}</title></rect><rect x="${x.toFixed(1)}" y="${(H - 16 - h1 - h2).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${h2.toFixed(1)}" fill="var(--pmc)"/>`; }).join('');
+  const tl = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric' });
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Packets per hour, last ${act.length} hours">${bars}<text x="0" y="${H - 2}">${tl(act[0][0])}</text><text x="${W}" y="${H - 2}" text-anchor="end">now</text><text x="0" y="10">${fmt(mx)} max</text></svg>`;
+}
+function overview(d) {
+  const s = d.stats || {}, T = s.total || {}, MT = s.meshtastic || {}, MC = s.meshcore || {};
+  const g = (o, k, p) => o && o[k] ? o[k][p] : null;
+  const cell = (label, k) => `<div class="card"><span>${label}</span><b>${fmt(g(T, k, 'day'))}</b> <em>today</em><br><em>${fmt(g(T, k, 'hour'))} this hour · ${fmt(g(T, k, 'week'))} this week</em><div class="split"><div><i class="dot" style="background:var(--pmt)"></i>Meshtastic<b>${fmt(g(MT, k, 'day'))}</b></div><div><i class="dot" style="background:var(--pmc)"></i>MeshCore<b>${fmt(g(MC, k, 'day'))}</b></div></div></div>`;
+  const roles = Object.entries(d.roles || {}).sort((a, b) => b[1] - a[1]);
+  return `<div class="hero"><div class="card"><span style="font-size:12.5px;color:var(--mute)">Mesh activity</span><div class="big">${fmt(T.packets ? T.packets.hour : null)}<small>packets / h</small></div>
+    <div class="split"><div><i class="dot" style="background:var(--pmt)"></i>Meshtastic<b>${fmt(MT.packets ? MT.packets.hour : null)}</b></div><div><i class="dot" style="background:var(--pmc)"></i>MeshCore<b>${fmt(MC.packets ? MC.packets.hour : null)}</b></div></div></div>
+    <div class="card chart"><span style="font-size:12.5px;color:var(--mute)">Packets per hour</span>${chart(d.activity)}</div></div>
+    <div class="grid">${cell('Nodes heard', 'nodes')}${cell('Messages', 'messages')}${cell('Telemetry reports', 'telemetry')}</div>
+    ${roles.length ? `<div class="card"><span style="font-size:12.5px;color:var(--mute)">Roles heard today</span><div class="roles" style="margin-top:6px">${roles.map(([r, c]) => `<span>${esc(r.replace(/_/g, ' ').toLowerCase())} <b>${fmt(c)}</b></span>`).join('')}</div></div>` : ''}`;
+}
+function chat(d) {
+  const ch = d.channels || [];
+  const chips = `<div class="chans" role="group" aria-label="Channel"><button class="chip" data-c="" aria-pressed="${!chan}">All</button>${ch.map(([p, c, k]) => `<button class="chip" data-c="${esc(p + '|' + norm(c))}" aria-pressed="${chan === p + '|' + norm(c) || chan === norm(c)}">${badge(p)} ${esc(c)} (${k})</button>`).join('')}</div>`;
+  const msgs = (d.messages || []).filter(m => !chan || (chan.includes('|') ? chan === m.proto + '|' + norm(m.chan) : chan === norm(m.chan))).slice(-n).reverse();
+  return chips + `<div class="list">${msgs.length ? msgs.map(m => `<article class="msg"><div class="meta">${badge(m.proto)}<span>${esc(m.chan)}</span><b>${esc(m.from)}</b>${m.short ? `<span>${esc(m.short)}</span>` : ''}${m.hops != null ? `<span>${m.hops} hop${m.hops === 1 ? '' : 's'}</span>` : ''}<time class="when" datetime="${new Date(m.t * 1000).toISOString()}" title="${clock(m.t)}">${ago(since(m.t))} ago</time></div><div class="txt">${esc(m.text)}</div></article>`).join('') : '<p class="empty">No messages on this channel yet.</p>'}</div>`;
+}
+function nodes(d) {
+  const L = (d.nodes || []).slice(0, Math.max(n, 20));
+  return L.length ? `<div class="tw"><table><thead><tr><th></th><th>Node</th><th>Role</th><th>Hardware</th><th>Hops</th><th>Battery</th><th>Heard</th></tr></thead><tbody>${L.map(x => `<tr><td>${badge(x.proto)}</td><td><b>${esc(x.name)}</b>${x.short ? ` <span style="color:var(--mute)">${esc(x.short)}</span>` : ''}</td><td>${esc((x.role || '').replace(/_/g, ' ').toLowerCase())}</td><td>${esc((x.hw || '').replace(/_/g, ' '))}</td><td class="num">${x.hops ?? '—'}</td><td class="num">${x.batt == null ? '—' : x.batt > 100 ? 'powered' : x.batt + '%'}</td><td class="num">${ago(since(x.last))} ago</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No nodes yet.</p>';
+}
+function render(d) {
+  if (d) D = d; if (!D) return;
+  document.getElementById('tabs').innerHTML = tabs ? VIEWS.map(([k, l]) => `<button class="chip" role="tab" data-v="${k}" aria-pressed="${k === view}" aria-selected="${k === view}">${l}</button>`).join('') : '';
+  document.getElementById('body').innerHTML = !D.up && !D.stats ? '<p class="empty">Potato Mesh isn’t answering right now.</p>' : view === 'chat' ? chat(D) : view === 'nodes' ? nodes(D) : overview(D);
+  document.getElementById('foot').innerHTML = `Updated ${ago(since(D.updated))} ago · <a href="${esc(D.url || 'https://potato.meshradionetworks.com')}" target="_blank" rel="noopener">Potato Mesh YYC</a>`;
+  MW.tell();
+}
+start('potato', 'potato.json', render, 60000);
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-v]'); if (v) { view = v.dataset.v; render(); return; }
+  const c = e.target.closest('[data-c]'); if (c) { chan = c.dataset.c; render(); }
+});
+}
+</script></body></html>

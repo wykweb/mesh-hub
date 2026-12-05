@@ -12,6 +12,7 @@
 //   /stats/meshcorelive.json  MeshCore YYC observers, busiest paths and repeaters (live.meshcore.ca)
 //   /stats/meshmapper.json    MeshMapper YYC leaderboards, observers and best repeaters (needs MESHMAPPER_KEY on the server)
 //   /stats/malla.json         the four Malla sites (YYC, Canadaverse, World, USA): channel chat and stats
+//   /stats/potato.json        Potato Mesh YYC: totals, packets per hour, channel chat and recently heard nodes (no positions)
 //   /stats/unified.json       YYC MeshMonitor unified messages: every source's channel chat merged, with the sources that heard it
 //   /stats/pt35.json          the PT35 Mallas (YYC, Canada, USA, World) and PT35 MeshMonitor: channel chat and stats
 //   /stats/meshobservers.json every YYC MeshCore observer: online or not, packets in 1 h / 24 h, 24 h hourly history
@@ -609,6 +610,54 @@ async function unified() {
   publish('unifiedch', { updated: now, channels: per });                                  // loaded only when a channel is picked
 }
 
+/* ---------------- Potato Mesh YYC (Meshtastic + MeshCore) ---------------- */
+// Its public API. Each minute: /api/stats and the latest 200 messages; every 5 minutes: /api/stats/activity
+// (packets per hour) and /api/nodes (names, roles, last heard). Channel messages only. Node positions are
+// never copied into the hub's feed.
+const POTATO = 'https://potato.meshradionetworks.com';
+const pot = loadState('potato.json', { msgs: {}, names: {}, nodes: [], activity: [], t: {} });
+let potStats = null, potOk = 0;
+async function potato() {
+  const now = sec(Date.now()), q = (path, t) => get(POTATO + path, { timeout: t || 30000 }).then(r => r.body);
+  try { potStats = await q('/api/stats', 15000); potOk = now; } catch (e) { log('potato stats', e.message); }
+  if (!pot.t.nodes || now - pot.t.nodes >= 300) try {
+    const nodes = await q('/api/nodes?limit=1000', 45000);
+    pot.names = {};
+    for (const n of nodes || []) pot.names[n.node_id] = [n.long_name || '', n.short_name || ''];
+    pot.nodes = (nodes || []).filter(n => n.last_heard).sort((x, y) => y.last_heard - x.last_heard).slice(0, 40).map(n => ({
+      name: n.long_name || n.node_id, short: n.short_name || '', role: n.role || '', hw: n.hw_model || '', proto: n.protocol || '',
+      hops: n.hops_away ?? null, batt: n.battery_level ?? null, snr: n.snr ?? null, last: n.last_heard }));
+    pot.byProto = {}; for (const n of nodes || []) if (n.last_heard && now - n.last_heard < 86400) pot.byProto[n.protocol || '?'] = (pot.byProto[n.protocol || '?'] || 0) + 1;
+    pot.roles = {}; for (const n of nodes || []) if (n.last_heard && now - n.last_heard < 86400 && n.role) pot.roles[n.role] = (pot.roles[n.role] || 0) + 1;
+    pot.t.nodes = now;
+  } catch (e) { pot.t.nodes = now - 240; log('potato nodes', e.message); }
+  if (!pot.t.act || now - pot.t.act >= 300) try {
+    pot.activity = ((await q('/api/stats/activity', 20000)) || []).map(b => [b.bucket_start, b.meshtastic || 0, b.meshcore || 0]); pot.t.act = now;
+  } catch (e) { log('potato activity', e.message); }
+  try {
+    for (const m of (await q('/api/messages?limit=200', 30000)) || []) {
+      if (m.to_id !== '^all' || !m.text || m.portnum !== 'TEXT_MESSAGE_APP') continue;          // channel messages only
+      const nm = pot.names[m.from_id] || [];
+      pot.msgs[m.id] = { t: m.rx_time, from: nm[0] || m.from_id, short: nm[1] || '', chan: m.channel_name || ('Channel ' + m.channel),
+        proto: m.protocol || '', text: String(m.text).slice(0, 500), hops: m.hops ?? null };
+    }
+  } catch (e) { log('potato messages', e.message); }
+  // keep 7 days, at most 1500
+  let keys = Object.keys(pot.msgs).sort((x, y) => pot.msgs[x].t - pot.msgs[y].t);
+  for (const k of keys) if (now - pot.msgs[k].t > 7 * 86400) delete pot.msgs[k];
+  keys = Object.keys(pot.msgs).sort((x, y) => pot.msgs[x].t - pot.msgs[y].t);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 1500))) delete pot.msgs[k];
+  saveState('potato.json', pot);
+  const all = Object.values(pot.msgs).sort((x, y) => x.t - y.t), day = all.filter(m => now - m.t < 86400);
+  const chans = {}; for (const m of day) { const k = m.proto + '|' + m.chan; chans[k] = (chans[k] || 0) + 1; }
+  const pick = o => o ? { nodes: o.nodes, messages: o.messages, telemetry: o.telemetry, packets: o.packets } : null;
+  publish('potato', { updated: now, up: !!potOk && now - potOk < 300, url: POTATO,
+    stats: potStats ? { total: pick(potStats.total), meshtastic: pick(potStats.meshtastic), meshcore: pick(potStats.meshcore) } : null,
+    activity: pot.activity, roles: pot.roles || {}, nodes: pot.nodes,
+    channels: Object.entries(chans).sort((x, y) => y[1] - x[1]).map(([k, n]) => { const [proto, chan] = k.split('|'); return [proto, chan, n]; }),
+    messages: all.slice(-250) });
+}
+
 /* ---------------- Mesh RF Gateway public history ---------------- */
 // The history page lists times in Alberta time (UTC-6 all year).
 const unesc = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -657,4 +706,5 @@ every(mallaChat, 60000, 'mallaChat');
 every(mallaStats, 300000, 'mallaStats');
 every(pt35Monitor, 60000, 'pt35Monitor');
 every(unified, 60000, 'unified');
+every(potato, 60000, 'potato');
 setInterval(readSites, 30 * 60000);
