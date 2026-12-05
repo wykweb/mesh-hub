@@ -304,38 +304,45 @@ async function meshcoreStats() {
 }
 
 /* ---------------- MeshCore YYC observers, every minute ---------------- */
-// Online/offline comes from live.meshcore.ca's observer directory. Each minute the collector also
-// notes every observer's status and running packet count, so the widget can draw the last 24 hours
-// per observer: how much of each hour it was online and how many packets it observed that hour.
-const obsHist = loadState('observers.json', {});     // id -> { h: { hourStart: [firstCount, lastCount, minutesOnline, samples] } }
+// Online/offline comes from live.meshcore.ca's observer directory, checked every minute; the collector
+// also notes how much of each hour every observer was online. Packets per observer per hour come from
+// live.meshcore.ca's hourly stats, which run an hour or two behind, so "latest hour" is its newest full hour.
+const obsUp = loadState('observerup.json', {});       // id -> { hourStart: [minutesOnline, samples] }
+const obsHours = loadState('observerhours.json', {}); // hourStart -> { id: packets }
 async function observers() {
   const now = Date.now(), api = async p => (await get(MCAPI + p, { timeout: 20000 })).body;
-  const [dir, top1, top24] = await Promise.all([api('/observers/directory?iatas=YYC'),
-    api(`/stats/top-observers?iata=YYC&since=${now - HOUR}&limit=100`), api(`/stats/top-observers?iata=YYC&since=${now - 24 * HOUR}&limit=100`)]);
-  const c1 = {}, c24 = {};
-  for (const o of top1 || []) c1[o.observerId] = o.observationCount;
-  for (const o of top24 || []) c24[o.observerId] = o.observationCount;
   const hour = Math.floor(now / HOUR) * HOUR / 1000, oldest = hour - 23 * 3600;
+  const [dir, top24] = await Promise.all([api('/observers/directory?iatas=YYC'),
+    api(`/stats/top-observers?iata=YYC&since=${now - 24 * HOUR}&limit=100`)]);
+  // fill in hourly packet counts: up to 4 hours a minute, re-asking the last 3 hours until they have data
+  let asked = 0;
+  for (let t = hour - 3600; t >= oldest && asked < 4; t -= 3600) {
+    const have = obsHours[t];
+    if (have && (Object.keys(have).length || t < hour - 3 * 3600)) continue;
+    asked++;
+    try {
+      const rows = await api(`/stats/top-observers?iata=YYC&since=${t * 1000}&until=${(t + 3600) * 1000}&limit=100`);
+      obsHours[t] = {}; for (const o of rows || []) obsHours[t][o.observerId] = o.observationCount;
+    } catch (e) { break; }
+  }
+  for (const k of Object.keys(obsHours)) if (+k < oldest) delete obsHours[k];
+  let latest = null; for (let t = hour - 3600; t >= oldest; t -= 3600) if (obsHours[t] && Object.keys(obsHours[t]).length) { latest = t; break; }
+  const c24 = {}; for (const o of top24 || []) c24[o.observerId] = o.observationCount;
   const list = (dir.items || dir || []).map(o => {
-    const online = o.status === 'online', count = o.observationCount || 0;
-    const rec = obsHist[o.id] || (obsHist[o.id] = { h: {} });
-    const r = rec.r || (rec.r = []);                     // [time, running count] samples from the last hour
-    r.push([sec(now), count]); while (r.length && r[0][0] < sec(now) - 3600) r.shift();
-    const s = rec.h[hour] || (rec.h[hour] = [count, count, 0, 0]);
-    s[1] = count; s[3]++; if (online) s[2]++;
-    for (const k of Object.keys(rec.h)) if (+k < oldest) delete rec.h[k];
+    const online = o.status === 'online';
+    const up = obsUp[o.id] || (obsUp[o.id] = {});
+    const s = up[hour] || (up[hour] = [0, 0]); s[1]++; if (online) s[0]++;
+    for (const k of Object.keys(up)) if (+k < oldest) delete up[k];
     const hours = [];
     for (let t = oldest; t <= hour; t += 3600) {
-      const x = rec.h[t];
-      hours.push(x ? [Math.round(100 * x[2] / x[3]), Math.max(0, x[1] - x[0])] : null);   // [% of the hour online, packets that hour]
+      const u = up[t], h = obsHours[t];
+      hours.push([u ? Math.round(100 * u[0] / u[1]) : null, h && Object.keys(h).length ? h[o.id] || 0 : null]);   // [% of the hour online, packets that hour]
     }
-    // packets in the last hour, from this collector's own samples (live.meshcore.ca's stats only count whole hours)
-    const recentMin = Math.round((r[r.length - 1][0] - r[0][0]) / 60);
-    return { name: o.displayName, type: String(o.observerType || ''), online, obs1h: Math.max(0, count - r[0][1]), recentMin,
-      obs24h: Math.max(c24[o.id] || 0, c1[o.id] || 0), total: count, hours };
-  }).sort((a, b) => (b.online - a.online) || (b.obs1h - a.obs1h) || (b.obs24h - a.obs24h) || a.name.localeCompare(b.name));
-  saveState('observers.json', obsHist);
-  publish('meshobservers', { updated: sec(now), region: 'YYC', source: 'live.meshcore.ca', firstHour: oldest,
+    return { name: o.displayName, type: String(o.observerType || ''), online,
+      latestHour: latest != null ? (obsHours[latest][o.id] || 0) : null, obs24h: c24[o.id] || 0, hours };
+  }).sort((a, b) => (b.online - a.online) || ((b.latestHour || 0) - (a.latestHour || 0)) || (b.obs24h - a.obs24h) || a.name.localeCompare(b.name));
+  saveState('observerup.json', obsUp); saveState('observerhours.json', obsHours);
+  publish('meshobservers', { updated: sec(now), region: 'YYC', source: 'live.meshcore.ca', firstHour: oldest, latestHour: latest,
     online: list.filter(o => o.online).length, total: list.length, observers: list });
 }
 
