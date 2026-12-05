@@ -58,3 +58,5 @@ This repo is public. Keep logins, passwords, API keys, tokens and private broker
   Feed: `/stats/malla.json`, read every minute from each Malla's `/api/chat/messages` (stats every 5 min). Direct messages are dropped.
 - `embed/pt35.html` — the PT35 sites: PT35 Malla YYC, Canada, USA and World plus the PT35 MeshMonitor, with tabs. Feed: `/stats/pt35.json`
   (Malla chat every minute and stats every 5 min as for the other Mallas; MeshMonitor from its public `/api/unified/messages`, every minute).
+- `embed/unified.html` — YYC MeshMonitor unified messages: every source's channel chat merged, with source pills and a channel menu.
+  Feed: `/stats/unified.json`, from its public `/api/unified/messages` (latest 100 each minute; keeps 7 days, up to 1,500).

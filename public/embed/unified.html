@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>YYC MeshMonitor unified messages</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 10px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
+.stats b{display:block;font:700 22px/1.05 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.bar select{font:inherit;font-size:13.5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px;max-width:100%}
+.list{display:flex;flex-direction:column;gap:8px;max-height:var(--max,none);overflow-y:auto}
+.msg{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--mt);border-radius:12px;padding:9px 12px}
+.srcs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 4px}
+.src{font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:6px;color:hsl(var(--h) 70% 72%);background:hsl(var(--h) 60% 50% / .16);border:1px solid hsl(var(--h) 60% 55% / .35)}
+:root.light .src{color:hsl(var(--h) 65% 32%)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--mute)}
+.meta b{color:var(--ink);font-size:14px}
+.meta .when{margin-left:auto}
+.txt{margin-top:3px;overflow-wrap:anywhere;white-space:pre-wrap}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title>YYC MeshMonitor · unified messages</h2></div>
+<p class="sub" data-title style="margin:0 0 8px">Channel messages from every connected radio, MQTT bridge and MeshCore source, merged, with the sources that heard each one.</p>
+<div class="stats" id="stats"></div>
+<div class="bar" id="bar"></div>
+<div class="list" id="list"><p class="empty">Loading messages…</p></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+const { Q, esc, fmt, ago, since, clock, start } = MW;
+// options: chan=LongFast,TMNT (start on / limit to these channels)  pick=0 hides the channel menu
+//          view=both|chat|stats  sources=0 hides the source pills  n=20 (5-60)  max=500 (scroll height in px)
+const norm = c => String(c).trim().toLowerCase().replace(/^#/, '');
+const fixed = (Q.get('chan') || '').split(',').map(norm).filter(Boolean);
+const pick = Q.get('pick') !== '0';
+const view = ['chat', 'stats'].includes(Q.get('view')) ? Q.get('view') : 'both';
+const showSrc = Q.get('sources') !== '0';
+const n = Math.min(60, Math.max(5, +Q.get('n') || 20));
+if (+Q.get('max') >= 150) document.documentElement.style.setProperty('--max', +Q.get('max') + 'px');
+if (view === 'stats') { document.getElementById('list').remove(); document.getElementById('bar').remove(); }
+if (view === 'chat') document.getElementById('stats').remove();
+const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+let D = null, chan = fixed.length === 1 ? fixed[0] : '';
+function render(d) {
+  if (d) D = d; if (!D) return;
+  const st = D.stats || {}, box = document.getElementById('stats');
+  if (box) box.innerHTML = [[st.chat24h, 'messages (24 h)'], [st.senders24h, 'people chatting (24 h)'], [st.channels24h, 'channels used (24 h)'], [st.sources, 'sources connected'], [st.heardBy24h, 'sources that heard chat (24 h)']]
+    .map(([v, l]) => `<div><b>${v == null ? '—' : fmt(v)}</b><span>${l}</span></div>`).join('');
+  let msgs = (D.messages || []).filter(m => !fixed.length || fixed.includes(norm(m.chan)));
+  const bar = document.getElementById('bar');
+  if (bar) {
+    const counts = {}; for (const m of msgs) counts[m.chan] = (counts[m.chan] || 0) + 1;
+    const opts = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    bar.innerHTML = pick && opts.length > 1 ? `<label for="ch" style="font-size:13px;color:var(--mute)">Channel</label><select id="ch"><option value="">All channels (${msgs.length})</option>${opts.map(([c, k]) => `<option value="${esc(norm(c))}"${norm(c) === chan ? ' selected' : ''}>#${esc(String(c).replace(/^#/, ''))} (${k})</option>`).join('')}</select>` : '';
+  }
+  const list = document.getElementById('list');
+  if (list) {
+    const shown = msgs.filter(m => !chan || norm(m.chan) === chan).slice(-n).reverse();
+    list.innerHTML = shown.length ? shown.map(m => `<article class="msg">${showSrc && m.src && m.src.length ? `<div class="srcs">${m.src.slice(0, 5).map(s => `<span class="src" style="--h:${hue(s)}">${esc(s)}</span>`).join('')}${m.src.length > 5 ? `<span class="src" style="--h:200">+${m.src.length - 5}</span>` : ''}</div>` : ''}<div class="meta"><span>#${esc(String(m.chan).replace(/^#/, ''))}</span><b>${esc(m.from)}</b>${m.short ? `<span>${esc(m.short)}</span>` : ''}${m.src && m.src.length ? `<span>heard by ${m.src.length}</span>` : ''}<time class="when" datetime="${new Date(m.t * 1000).toISOString()}" title="${clock(m.t)}">${ago(since(m.t))} ago</time></div><div class="txt">${esc(m.text)}</div></article>`).join('')
+      : `<p class="empty">${D.up ? 'No channel messages here yet.' : 'The YYC MeshMonitor isn’t answering right now.'}</p>`;
+  }
+  document.getElementById('foot').innerHTML = `Updated ${ago(since(D.updated))} ago · <a href="${esc(D.url || 'https://yycmeshview.meshmonitoring.com/unified/messages')}" target="_blank" rel="noopener">YYC MeshMonitor unified messages</a>`;
+  MW.tell();
+}
+start('unified', 'unified.json', render, 60000);
+document.addEventListener('change', e => { if (e.target.id === 'ch') { chan = e.target.value; render(); } });
+}
+</script></body></html>

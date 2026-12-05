@@ -12,6 +12,7 @@
 //   /stats/meshcorelive.json  MeshCore YYC observers, busiest paths and repeaters (live.meshcore.ca)
 //   /stats/meshmapper.json    MeshMapper YYC leaderboards, observers and best repeaters (needs MESHMAPPER_KEY on the server)
 //   /stats/malla.json         the four Malla sites (YYC, Canadaverse, World, USA): channel chat and stats
+//   /stats/unified.json       YYC MeshMonitor unified messages: every source's channel chat merged, with the sources that heard it
 //   /stats/pt35.json          the PT35 Mallas (YYC, Canada, USA, World) and PT35 MeshMonitor: channel chat and stats
 //   /stats/meshobservers.json every YYC MeshCore observer: online or not, packets in 1 h / 24 h, 24 h hourly history
 const http = require('http'), net = require('net'), fs = require('fs');
@@ -543,6 +544,44 @@ async function pt35Monitor() {
   publishMalla();
 }
 
+/* ---------------- YYC MeshMonitor: unified messages from all its sources ---------------- */
+// Its public (no sign-in) /api/unified/messages: every source's channel messages merged, with which
+// sources heard each one. Latest 100 each minute (the call is heavy); channel messages only.
+const UNI_BASE = 'https://yycmeshview.meshmonitoring.com';
+const uni = loadState('unified.json', { msgs: {} });   // dedupKey -> message
+let uniOk = 0, uniSources = null;
+async function unified() {
+  const now = sec(Date.now());
+  try {
+    const rows = (await get(`${UNI_BASE}/api/unified/messages?limit=100`, { timeout: 40000 })).body;
+    for (const m of Array.isArray(rows) ? rows : []) {
+      if (m.toNodeNum !== 4294967295 || !m.text || (m.emoji && m.replyId)) continue;      // DMs and reactions
+      const key = m.dedupKey || String(m.packetId);
+      const srcs = [...new Set((m.receptions || []).map(r => r.sourceName).filter(Boolean))];
+      const old = uni.msgs[key];
+      uni.msgs[key] = { t: Math.round((m.timestamp || m.createdAt) / 1000), from: m.fromNodeLongName || m.fromNodeId || '?', short: m.fromNodeShortName || '',
+        chan: m.channelName || String(m.channel ?? ''), text: String(m.text).slice(0, 500), src: old ? [...new Set([...old.src, ...srcs])] : srcs, reply: m.replyId ? 1 : undefined };
+    }
+    const keys = Object.keys(uni.msgs).sort((x, y) => uni.msgs[x].t - uni.msgs[y].t);
+    for (const k of keys) if (now - uni.msgs[k].t > 7 * 86400) delete uni.msgs[k];
+    const left = Object.keys(uni.msgs).sort((x, y) => uni.msgs[x].t - uni.msgs[y].t);
+    for (const k of left.slice(0, Math.max(0, left.length - 1500))) delete uni.msgs[k];
+    uniOk = now;
+    saveState('unified.json', uni);
+  } catch (e) { log('unified', e.message); }
+  try {
+    if (!uniSources || now - uniSources.at > 600) {
+      const s = (await get(`${UNI_BASE}/api/sources`, { timeout: 20000 })).body;
+      uniSources = { at: now, enabled: (s || []).filter(x => x.enabled).length };
+    }
+  } catch (e) { /* keep the last count */ }
+  const all = Object.values(uni.msgs).sort((x, y) => x.t - y.t), day = all.filter(m => now - m.t < 86400);
+  publish('unified', { updated: now, up: !!uniOk && now - uniOk < 300, url: UNI_BASE + '/unified/messages',
+    stats: { chat24h: day.length, senders24h: new Set(day.map(m => m.from)).size, channels24h: new Set(day.map(m => m.chan)).size,
+      sources: uniSources ? uniSources.enabled : null, heardBy24h: new Set(day.flatMap(m => m.src)).size },
+    messages: all.slice(-200) });
+}
+
 /* ---------------- Mesh RF Gateway public history ---------------- */
 // The history page lists times in Alberta time (UTC-6 all year).
 const unesc = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -590,4 +629,5 @@ every(meshmapper, 300000, 'meshmapper');
 every(mallaChat, 60000, 'mallaChat');
 every(mallaStats, 300000, 'mallaStats');
 every(pt35Monitor, 60000, 'pt35Monitor');
+every(unified, 60000, 'unified');
 setInterval(readSites, 30 * 60000);
