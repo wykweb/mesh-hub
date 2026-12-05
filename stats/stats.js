@@ -10,6 +10,7 @@
 //   /stats/meshcore.json  YYC MeshCore repeaters, companions and rooms (from the YYC Krabs Lagoon snapshot)
 //   /stats/meshrf.json    latest packets the Mesh RF Gateway put on air (its public history page)
 //   /stats/meshcorelive.json  MeshCore YYC observers, busiest paths and repeaters (live.meshcore.ca)
+//   /stats/meshobservers.json every YYC MeshCore observer: online or not, packets in 1 h / 24 h, 24 h hourly history
 const http = require('http'), net = require('net'), fs = require('fs');
 const DATA = '/data';
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -302,6 +303,37 @@ async function meshcoreStats() {
     uniquePackets24h: mcGlance.uniquePackets24h });
 }
 
+/* ---------------- MeshCore YYC observers, every minute ---------------- */
+// Online/offline comes from live.meshcore.ca's observer directory. Each minute the collector also
+// notes every observer's status and running packet count, so the widget can draw the last 24 hours
+// per observer: how much of each hour it was online and how many packets it observed that hour.
+const obsHist = loadState('observers.json', {});     // id -> { h: { hourStart: [firstCount, lastCount, minutesOnline, samples] } }
+async function observers() {
+  const now = Date.now(), api = async p => (await get(MCAPI + p, { timeout: 20000 })).body;
+  const [dir, top1, top24] = await Promise.all([api('/observers/directory?iatas=YYC'),
+    api(`/stats/top-observers?iata=YYC&since=${now - HOUR}&limit=100`), api(`/stats/top-observers?iata=YYC&since=${now - 24 * HOUR}&limit=100`)]);
+  const c1 = {}, c24 = {};
+  for (const o of top1 || []) c1[o.observerId] = o.observationCount;
+  for (const o of top24 || []) c24[o.observerId] = o.observationCount;
+  const hour = Math.floor(now / HOUR) * HOUR / 1000, oldest = hour - 23 * 3600;
+  const list = (dir.items || dir || []).map(o => {
+    const online = o.status === 'online', count = o.observationCount || 0;
+    const rec = obsHist[o.id] || (obsHist[o.id] = { h: {} });
+    const s = rec.h[hour] || (rec.h[hour] = [count, count, 0, 0]);
+    s[1] = count; s[3]++; if (online) s[2]++;
+    for (const k of Object.keys(rec.h)) if (+k < oldest) delete rec.h[k];
+    const hours = [];
+    for (let t = oldest; t <= hour; t += 3600) {
+      const x = rec.h[t];
+      hours.push(x ? [Math.round(100 * x[2] / x[3]), Math.max(0, x[1] - x[0])] : null);   // [% of the hour online, packets that hour]
+    }
+    return { name: o.displayName, type: String(o.observerType || ''), online, obs1h: c1[o.id] || 0, obs24h: c24[o.id] || 0, total: count, hours };
+  }).sort((a, b) => (b.online - a.online) || (b.obs1h - a.obs1h) || (b.obs24h - a.obs24h) || a.name.localeCompare(b.name));
+  saveState('observers.json', obsHist);
+  publish('meshobservers', { updated: sec(now), region: 'YYC', source: 'live.meshcore.ca', firstHour: oldest,
+    online: list.filter(o => o.online).length, total: list.length, observers: list });
+}
+
 /* ---------------- Mesh RF Gateway public history ---------------- */
 // The history page lists times in the Pi's local time (Alberta, UTC-6 all year).
 const unesc = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -343,4 +375,5 @@ every(meshdash, 120000, 'meshdash');
 every(meshcore, 120000, 'meshcore');
 every(meshcoreChat, 120000, 'meshcoreChat');
 every(meshcoreStats, 300000, 'meshcoreStats');
+every(observers, 60000, 'observers');
 setInterval(readSites, 30 * 60000);

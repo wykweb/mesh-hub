@@ -17,7 +17,7 @@ One page for every Mesh Monitoring site: a signal map of all the dashboards, map
 | `public/embed/chat.html` | Live mesh chat from MeshDash (YYC, Canadaverse, USA) |
 | `public/embed/glance.html` | One network at a glance: nodes, gateways, packets per hour |
 | `public/embed/talkers.html` | Top talkers on one network over 24 h |
-| `public/embed/meshcore.html` | MeshCore YYC repeaters, companions and rooms |
+| `public/embed/meshcore.html`, `observers.html` | MeshCore YYC repeaters, companions and rooms |
 | `public/embed/meshrf.html` | Latest messages the Mesh RF Gateway put on air |
 | `public/embed/badge.html` | One-line broker status badge |
 | `public/embed/w.css`, `w.js` | Shared look and helpers for the widgets |
@@ -46,3 +46,5 @@ Add an entry to the `S` list near the top of the script in `public/index.html` (
 ## Rules for this repo
 
 This repo is public. Keep logins, passwords, API keys, tokens and private broker or home addresses out of it. Those live only in the server's environment settings.
+
+- `embed/observers.html` — every YYC MeshCore observer, green when online, grey when offline or paused, with a 24-hour hourly strip. Feed: `/stats/meshobservers.json` (every minute, from live.meshcore.ca).

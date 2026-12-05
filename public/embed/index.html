@@ -106,6 +106,8 @@ const W=[
   o:[{k:'net',ty:'radio2',rows:NET2,l:'Network'},{k:'n',ty:'number',min:3,max:15,def:10,l:'Nodes shown'}]},
  {id:'meshcore',t:'MeshCore YYC',d:'Calgary MeshCore in three views visitors can switch between: an overview of repeaters, companions and rooms with recently heard nodes; the YYC observers with online status (as on live.meshcore.ca); and the most used paths and busiest repeaters (as on the MeshDash Routes tab).',h:520,
   o:[{k:'view',ty:'radio',c:[['','Overview'],['observers','Observers'],['routes','Routes']],l:'Opens on'},{k:'window',ty:'radio',c:[['','24 h'],['1h','1 h'],['7d','7 days']],l:'Overview time window'},{k:'recent',ty:'check',v:'0',l:'Hide the recently heard list'}]},
+ {id:'observers',t:'MeshCore YYC observers',d:'Every YYC MeshCore observer feeding live.meshcore.ca, as on its Observers tab: green and blinking when it is online and sending packets, grey when it is disconnected or paused. Each one shows its software, packets in the last hour and 24 hours, and a 24-hour strip of hourly activity. Updates every minute.',h:640,
+  o:[{k:'show',ty:'radio',c:[['','All'],['online','Online only'],['offline','Offline only']],l:'Show'},{k:'layout',ty:'radio',c:[['','Tiles'],['list','List']],l:'Layout'},{k:'history',ty:'check',v:'0',l:'Hide the 24-hour strips'},{k:'pulse',ty:'check',v:'0',l:'No blinking dot'}]},
  {id:'meshrf',t:'Mesh RF Gateway relay feed',d:'The latest US Meshtastic messages the Mesh RF Gateway put on the air in Calgary, from its public history.',h:560,
   o:[{k:'n',ty:'number',min:3,max:40,def:10,l:'Messages shown'},{k:'data',ty:'check',v:'1',l:'Also show data packets'},{k:'max',ty:'number',min:150,max:1200,def:0,step:50,l:'Scroll after (px, 0 = no limit)'}]},
  {id:'badge',t:'Broker badge',d:'A one-line live status pill for one MQTT broker: small enough for a footer, sidebar or forum signature.',h:44,w:'320px',notitle:1,
@@ -125,7 +127,7 @@ document.getElementById('more').innerHTML=W.map(w=>`<section class="band" id="w-
 <div class="opt"><b>Look</b><label><input type="radio" name="${w.id}-theme" value="" checked> Dark</label><label><input type="radio" name="${w.id}-theme" value="light"> Light</label><label><input type="checkbox" name="${w.id}-bg" value="none"> Transparent</label>${w.notitle?'':`<label><input type="checkbox" name="${w.id}-title" value="0"> Hide title</label>`}</div>
 <pre id="c-${w.id}"></pre><button class="copy" data-c="c-${w.id}">Copy code</button></div></div>
 </div></section>`).join('\n');
-const jl=[['w-brokers','Broker health'],['w-status','Site status'],['w-chat','Chat'],['w-glance','At a glance'],['w-talkers','Top talkers'],['w-meshcore','MeshCore YYC'],['w-meshrf','Mesh RF feed'],['w-badge','Broker badge'],['w-map','Signal map'],['sites','Whole sites']];
+const jl=[['w-brokers','Broker health'],['w-status','Site status'],['w-chat','Chat'],['w-glance','At a glance'],['w-talkers','Top talkers'],['w-meshcore','MeshCore YYC'],['w-observers','Observers'],['w-meshrf','Mesh RF feed'],['w-badge','Broker badge'],['w-map','Signal map'],['sites','Whole sites']];
 document.getElementById('jump').innerHTML=jl.map(([i,l])=>`<a href="#${i}">${l}</a>`).join('');
 function buildMore(){W.forEach(w=>{const g=document.querySelector(`[data-g="${w.id}"]`),q=new URLSearchParams();
   const v=k=>{const e=g.querySelector(`[name="${w.id}-${k}"]`);if(!e)return'';if(e.type==='radio')return(g.querySelector(`[name="${w.id}-${k}"]:checked`)||{}).value||'';if(e.type==='checkbox')return e.checked?e.value:'';return e.value.trim()};
