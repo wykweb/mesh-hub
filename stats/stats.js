@@ -12,6 +12,7 @@
 //   /stats/meshcorelive.json  MeshCore YYC observers, busiest paths and repeaters (live.meshcore.ca)
 //   /stats/meshmapper.json    MeshMapper YYC leaderboards, observers and best repeaters (needs MESHMAPPER_KEY on the server)
 //   /stats/malla.json         the four Malla sites (YYC, Canadaverse, World, USA): channel chat and stats
+//   /stats/pt35.json          the PT35 Mallas (YYC, Canada, USA, World) and PT35 MeshMonitor: channel chat and stats
 //   /stats/meshobservers.json every YYC MeshCore observer: online or not, packets in 1 h / 24 h, 24 h hourly history
 const http = require('http'), net = require('net'), fs = require('fs');
 const DATA = '/data';
@@ -462,10 +463,16 @@ const MALLA = [
   ['cv', 'Malla Canadaverse', 'https://canadaverse.meshmonitoring.com'],
   ['world', 'Malla World', 'https://mshca.meshmonitoring.com'],
   ['us', 'Malla USA', 'https://mshus.meshmonitoring.com']];
+const PT35 = [
+  ['p-yyc', 'PT35 Malla YYC', 'https://pt35-malla-yyc.meshmonitoring.com'],
+  ['p-ca', 'PT35 Malla Canada', 'https://pt35-malla-canada.meshmonitoring.com'],
+  ['p-us', 'PT35 Malla USA', 'https://pt35-malla-usa.meshmonitoring.com'],
+  ['p-world', 'PT35 Malla World', 'https://pt35-malla-world.meshmonitoring.com']];
+const PT35_MM = ['p-mm', 'PT35 MeshMonitor', 'https://pt35-meshmonitor.meshmonitoring.com'];
 const mallaState = {};   // id -> { last, msgs: Map(meshId -> msg), stats, ok, err }
 async function mallaChat() {
   const now = sec(Date.now());
-  await Promise.all(MALLA.map(async ([id, , base]) => {
+  await Promise.all([...MALLA, ...PT35].map(async ([id, , base]) => {
     const st = mallaState[id] || (mallaState[id] = { last: 0, msgs: new Map(), stats: null });
     try {
       const j = (await get(`${base}/api/chat/messages?limit=500${st.last ? '&after_id=' + st.last : ''}`, { timeout: 25000 })).body;
@@ -488,7 +495,7 @@ async function mallaChat() {
   publishMalla();
 }
 async function mallaStats() {
-  await Promise.all(MALLA.map(async ([id, , base]) => {
+  await Promise.all([...MALLA, ...PT35].map(async ([id, , base]) => {
     const st = mallaState[id] || (mallaState[id] = { last: 0, msgs: new Map(), stats: null });
     try {
       const j = (await get(`${base}/api/stats`, { timeout: 30000 })).body;
@@ -499,16 +506,41 @@ async function mallaStats() {
   publishMalla();
 }
 function publishMalla() {
+  publishMallaGroup('malla', MALLA);
+  publishMallaGroup('pt35', [...PT35, PT35_MM]);
+}
+function publishMallaGroup(feed, list) {
   const now = sec(Date.now());
   const sites = {};
-  for (const [id, name, url] of MALLA) {
+  for (const [id, name, url] of list) {
     const st = mallaState[id] || {};
     const msgs = st.msgs ? [...st.msgs.values()].sort((a, b) => a.t - b.t).slice(-150) : [];
     sites[id] = { name, url, up: !!st.ok && now - st.ok < 300, stats: st.stats || null,
       chat24h: msgs.filter(m => now - m.t < 86400).length,
       messages: msgs.map(m => ({ t: m.t, from: m.from, short: m.short, chan: m.ch, text: m.text, heard: m.gws.size, reply: m.reply || undefined })) };
   }
-  publish('malla', { updated: now, sites });
+  publish(feed, { updated: now, sites });
+}
+
+// PT35 MeshMonitor: its public (no sign-in) unified message feed, channel messages only.
+async function pt35Monitor() {
+  const [id, , base] = PT35_MM, now = sec(Date.now());
+  const st = mallaState[id] || (mallaState[id] = { last: 0, msgs: new Map(), stats: null });
+  try {
+    const rows = (await get(`${base}/api/unified/messages?limit=300`, { timeout: 25000 })).body;
+    for (const m of Array.isArray(rows) ? rows : []) {
+      if (m.toNodeNum !== 4294967295 || !m.text || (m.emoji && m.replyId)) continue;   // DMs and reactions
+      const key = m.dedupKey || String(m.packetId);
+      st.msgs.set(key, { t: Math.round((m.timestamp || m.createdAt) / 1000), from: m.fromNodeLongName || m.fromNodeId || '?', short: m.fromNodeShortName || '',
+        ch: m.channelName || String(m.channel ?? ''), text: String(m.text).slice(0, 500), gws: new Set((m.receptions || []).map(r => r.sourceName || r.sourceId)), reply: !!m.replyId });
+    }
+    for (const [k, m] of st.msgs) if (now - m.t > 7 * 86400) st.msgs.delete(k);
+    while (st.msgs.size > 400) { const oldest = [...st.msgs.entries()].sort((a, b) => a[1].t - b[1].t)[0]; st.msgs.delete(oldest[0]); }
+    const day = [...st.msgs.values()].filter(m => now - m.t < 86400);
+    st.stats = { mm: true, senders24h: new Set(day.map(m => m.from)).size, channels24h: new Set(day.map(m => m.ch)).size, at: now };
+    st.ok = now; st.err = null;
+  } catch (e) { st.err = e.message.slice(0, 80); log('pt35 monitor', e.message); }
+  publishMalla();
 }
 
 /* ---------------- Mesh RF Gateway public history ---------------- */
@@ -556,4 +588,5 @@ every(observers, 60000, 'observers');
 every(meshmapper, 300000, 'meshmapper');
 every(mallaChat, 60000, 'mallaChat');
 every(mallaStats, 300000, 'mallaStats');
+every(pt35Monitor, 60000, 'pt35Monitor');
 setInterval(readSites, 30 * 60000);
