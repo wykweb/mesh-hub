@@ -1,5 +1,6 @@
 # Mesh Monitoring Hub stats collector - serves /stats/*.json on hub.meshmonitoring.com
 # Downloads stats/stats.js from this repo when it starts (restart the project to update it).
+# It asks the GitHub API first (always the latest commit) and falls back to raw.githubusercontent.com.
 # YYC_HOST, YYC_PORT, MESHMAPPER_KEY and RF_HOST/RF_PORT/RF_USER/RF_PASS (read-only MQTT login for the Mesh RF Gateway broker) are set in the project's environment on the server, not here.
 name: meshhub-stats
 
@@ -28,7 +29,7 @@ services:
       - sh
       - -c
       - |
-        node -e "fetch('https://raw.githubusercontent.com/wykweb/mesh-hub/main/stats/stats.js?'+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>require('fs').writeFileSync('/app.js',t)).catch(e=>{console.error('download failed',e.message);process.exit(1)})" || exit 1
+        node -e "fetch('https://api.github.com/repos/wykweb/mesh-hub/contents/stats/stats.js?ref=main',{headers:{Accept:'application/vnd.github.raw',UserAgent:'meshhub-stats','User-Agent':'meshhub-stats'}}).then(r=>r.ok?r:fetch('https://raw.githubusercontent.com/wykweb/mesh-hub/main/stats/stats.js?'+Date.now())).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>require('fs').writeFileSync('/app.js',t)).catch(e=>{console.error('download failed',e.message);process.exit(1)})" || exit 1
         exec node --max-old-space-size=320 /app.js
     volumes:
       - /docker/meshhub-stats/data:/data
