@@ -48,3 +48,9 @@ Add an entry to the `S` list near the top of the script in `public/index.html` (
 This repo is public. Keep logins, passwords, API keys, tokens and private broker or home addresses out of it. Those live only in the server's environment settings.
 
 - `embed/observers.html` — every YYC MeshCore observer, green when online, grey when offline or paused, with a 24-hour hourly strip. Feed: `/stats/meshobservers.json` (every minute, from live.meshcore.ca).
+
+- `embed/meshmapper.html` — MeshMapper YYC coverage map (MeshMapper's own read-only `embed.php` in a hub frame, with a colour key).
+- `embed/meshmapper-ids.html` — MeshMapper's YYC repeater ID grid (`embed_repeaters.php`).
+- `embed/leaderboard.html` — MeshMapper YYC leaderboard cards. Feed: `/stats/meshmapper.json`, read with MeshMapper's
+  documented APIs. The key lives only in the meshhub-stats project environment on the server (`MESHMAPPER_KEY`), never here.
+  Leaderboard hourly, observers every 30 min, repeaters every 6 h (repeaters need an integration key).

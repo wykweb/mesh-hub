@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>MeshMapper YYC leaderboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.one .cards{grid-template-columns:1fr}
+.card h3{font-size:17px;margin:0 0 2px;display:flex;gap:7px;align-items:center}
+.card .em{font-size:17px;line-height:1}
+.card .lbl{margin:0 0 8px}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+ol li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;padding:3px 0;border-bottom:1px solid var(--line)}
+ol li:last-child{border-bottom:0}
+.rk{font:700 14px "Barlow Semi Condensed",sans-serif;color:var(--mute);text-align:center}
+li:nth-child(1) .rk{color:#e8b923}li:nth-child(2) .rk{color:#b8c2c7}li:nth-child(3) .rk{color:#cd8a4f}
+.who{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pts{font-variant-numeric:tabular-nums;font-weight:600}
+.pts small{color:var(--mute);font-weight:500;margin-left:3px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.stats div{background:color-mix(in srgb,var(--mc) 9%,transparent);border-radius:10px;padding:8px 10px}
+.stats b{display:block;font:700 24px/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--mute)}
+.note{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:14px;color:var(--mute);font-size:14px}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title>MeshMapper YYC leaderboard</h2></div>
+<div id="body"><p class="empty">Loading…</p></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+// options: cards=stats,weekly,all_time,explorers,pioneers,airtime,pings,range,admins (any, in that order; default all)
+//          n=3..10 rows per card
+const { Q, esc, fmt, ago, since } = MW;
+const CARDS = {
+  stats: ['📊', 'YYC stats', ''],
+  weekly: ['🏆', 'Top contributors', 'Last 7 days, in points', 'boards', 'pts'],
+  all_time: ['🌍', 'All-time legends', 'Points since the start', 'boards', 'pts'],
+  explorers: ['🧭', 'Top explorers', 'Coverage squares travelled', 'boards', 'squares'],
+  pioneers: ['🚩', 'Top pioneers', 'Squares they pinged first', 'boards', 'squares'],
+  airtime: ['📻', 'Top airtime savers', 'Points for saving airtime', 'boards', 'pts', 'airtime_savers'],
+  pings: ['👂', 'Best repeaters (ping count)', 'Pings each repeater answered', 'repeaters', 'pings', 'byPings'],
+  range: ['📡', 'Best repeaters (max range)', 'Longest reliable reach (95% of pings within it)', 'repeaters', 'km', 'byRange'],
+  admins: ['🛠️', 'Top repeater admins', 'Repeaters each person looks after', 'boards', 'repeaters', 'repeater_admins'] };
+const want = (Q.get('cards') || '').split(',').filter(k => CARDS[k]);
+const list = want.length ? want : Object.keys(CARDS);
+if (list.length === 1) document.body.classList.add('one');
+const n = Math.min(10, Math.max(3, +Q.get('n') || 5));
+function card(k, d) {
+  const [em, t, sub, src, unit, key] = CARDS[k];
+  let inner = '';
+  if (k === 'stats') {
+    const b = [];
+    if (d.repeaters) b.push([d.repeaters.total, 'repeaters'], [d.repeaters.active7d, 'heard in 7 days']);
+    if (d.observers) b.push([d.observers.online, 'observers online'], [d.observers.total, 'observers']);
+    if (d.observers && d.observers.stale) b.push([d.observers.stale, 'observers quiet this week']);
+    if (!b.length) return '';
+    inner = `<div class="stats">${b.map(([v, l]) => `<div><b>${fmt(v)}</b><span>${l}</span></div>`).join('')}</div>`;
+  } else {
+    const box = d[src]; if (!box) return '';
+    const rows = (box[key || k] || []).slice(0, n);
+    inner = rows.length ? `<ol>${rows.map((r, i) => `<li><span class="rk">${r.rank || i + 1}</span><span class="who" title="${esc(r.user || r.name)}">${esc(r.user || r.name || '—')}</span><span class="pts">${unit === 'km' ? (r.value).toFixed(1) : fmt(r.points ?? r.value)}<small>${unit}</small></span></li>`).join('')}</ol>`
+      : '<p class="empty">No one has scored yet.</p>';
+  }
+  return `<section class="card"><h3><span class="em" aria-hidden="true">${em}</span>${t}</h3>${sub ? `<p class="lbl">${sub}</p>` : ''}${inner}</section>`;
+}
+function render(d) {
+  const body = document.getElementById('body');
+  const cards = list.map(k => card(k, d)).join('');
+  if (!d.keyed) body.innerHTML = `<div class="note">The YYC leaderboard will appear here once the hub is connected to MeshMapper. Until then, see it on <a href="https://yyc.meshmapper.net/leaderboard.php" target="_blank" rel="noopener">yyc.meshmapper.net</a>.</div>`;
+  else body.innerHTML = cards ? `<div class="cards">${cards}</div>` : `<p class="empty">MeshMapper hasn't sent these yet; they will show within the hour.</p>`;
+  const g = d.boards && d.boards.generated;
+  document.getElementById('foot').innerHTML = `${g ? 'Boards rebuilt ' + ago(since(g)) + ' ago · ' : ''}<a href="https://yyc.meshmapper.net/leaderboard.php" target="_blank" rel="noopener">MeshMapper YYC leaderboard</a>`;
+}
+MW.start('leaderboard', 'meshmapper.json', render, 600000);
+}
+</script></body></html>

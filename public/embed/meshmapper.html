@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>MeshMapper YYC</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+html,body{height:100%}
+.wrap{height:100%;display:flex;flex-direction:column}
+.top{margin-bottom:8px}
+.box{flex:1;min-height:240px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#e9eef0}
+.box iframe{width:100%;height:100%;border:0;display:block}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin-top:7px}
+.key span{display:inline-flex;align-items:center;gap:5px}.key i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.foot{padding-top:5px}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title>MeshMapper YYC coverage</h2></div>
+<div class="box" id="box"></div>
+<div class="key" id="key"></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+// A frame around MeshMapper's own read-only map embed (wiki.meshmapper.net/embedding); the map is theirs.
+// options: lat, lon, zoom (or meters) for the view; layers: cov, tx, rx, disc, dead, fail, rep, range, lines (1/0);
+// preset=910.525,62.5,7 for one radio preset; cvd=protanopia|deuteranopia|tritanopia|achromatopsia; key=0 hides the legend
+const { Q, esc } = MW;
+const C = { lat: '51.05656', lon: '-114.10454', zoom: '10' };
+const LAY = [['cov', 'cov_grid', 1, '#2fb34a', 'both ways'], ['tx', 'part_grid', 1, '#f28c28', 'heard sending only'], ['rx', 'rx_grid', 1, '#8e5bd6', 'heard receiving only'],
+  ['disc', 'disc_grid', 1, '#22b8cf', 'discovery'], ['dead', 'drop_grid', 1, '#8a8f93', 'no coverage'], ['fail', 'fail_grid', 0, '#e03131', 'dropped packets'],
+  ['rep', 'repeaters', 1], ['range', 'rep_coverage', 0], ['lines', 'grid_lines', 0]];
+const u = new URLSearchParams();
+const num = (k, re) => { const v = Q.get(k); return v && re.test(v) ? v : null; };
+const lat = num('lat', /^-?\d{1,2}(\.\d+)?$/) || C.lat, lon = num('lon', /^-?\d{1,3}(\.\d+)?$/) || C.lon;
+u.set('lat', lat); u.set('lon', lon);
+const meters = num('meters', /^\d{3,7}$/);
+if (meters) u.set('meters', meters); else u.set('zoom', num('zoom', /^\d{1,2}$/) || C.zoom);
+u.set('geofence', '0');                        // load the whole YYC region, not just 5 km around the centre
+const on = {};
+for (const [k, p, d] of LAY) { const v = Q.get(k); on[k] = v === '1' ? 1 : v === '0' ? 0 : d; if (on[k] !== d) u.set(p, String(on[k])); }
+const preset = num('preset', /^\d{3}(\.\d+)?,\d+(\.\d+)?,\d{1,2}$/); if (preset) u.set('preset', preset);
+const cvd = Q.get('cvd'); if (['protanopia', 'deuteranopia', 'tritanopia', 'achromatopsia'].includes(cvd)) u.set('cvd', cvd);
+const src = 'https://yyc.meshmapper.net/embed.php?' + u;
+const full = `https://yyc.meshmapper.net/?preset=all&m=std&l=rep.rcov.nz&cm=std&lat=${lat}&lon=${lon}&zoom=10.44`;
+document.getElementById('box').innerHTML = `<iframe src="${esc(src)}" title="MeshMapper YYC coverage map" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+if (Q.get('key') !== '0' && !cvd) document.getElementById('key').innerHTML = LAY.filter(l => l[3] && on[l[0]]).map(l => `<span><i style="background:${l[3]}"></i>${l[4]}</span>`).join('');
+document.getElementById('foot').innerHTML = `Map and data: <a href="${esc(full)}" target="_blank" rel="noopener">MeshMapper YYC</a> · wardriving for MeshCore`;
+MW.start('meshmapper', 'status.json', () => {}, 3600000);   // sets up sizing and the title option; no feed needed
+}
+</script></body></html>

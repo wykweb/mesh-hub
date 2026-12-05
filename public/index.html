@@ -39,9 +39,9 @@ nav.top .links a.ext{color:#a9c7bd}
 nav.top .links a:hover{background:#ffffff17;color:#fff}
 nav.top .links a[aria-current]{background:#ff6a3d;color:#1d0c05;font-weight:600}
 nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
-@media(max-width:1340px){nav.top .in{flex-wrap:wrap;gap:2px;padding:8px 0 6px}nav.top .links{margin-left:-10px;width:calc(100% + 10px)}html{scroll-padding-top:110px}}
+@media(max-width:1440px){nav.top .in{flex-wrap:wrap;gap:2px;padding:8px 0 6px}nav.top .links{margin-left:-10px;width:calc(100% + 10px)}html{scroll-padding-top:110px}}
 </style>
-<nav class="top" aria-label="Main menu"><div class="in"><a class="brand" href="/"><img src="/assets/logo.webp" alt="">Mesh Monitoring Hub</a><div class="links"><a href="/#map">Signal map</a><a href="/#brokers">Brokers</a><a href="/#sites">All sites</a><a href="/#wall">Live wall</a><a href="/embed/">Embed widgets</a><span class="sep" aria-hidden="true"></span><a class="ext" href="https://albertamesh.ca/" target="_blank" rel="noopener">Alberta Mesh ↗</a><a class="ext" href="https://potato.meshradionetworks.com/" target="_blank" rel="noopener">Mesh Radio Networks ↗</a><a class="ext" href="https://meshmonitoring.com/" target="_blank" rel="noopener">meshmonitoring.com ↗</a><a class="ext" href="https://github.com/wykweb/mesh-hub" target="_blank" rel="noopener" aria-label="GitHub: source code for this hub">GitHub ↗</a></div></div></nav>
+<nav class="top" aria-label="Main menu"><div class="in"><a class="brand" href="/"><img src="/assets/logo.webp" alt="">Mesh Monitoring Hub</a><div class="links"><a href="/#map">Signal map</a><a href="/#brokers">Brokers</a><a href="/#sites">All sites</a><a href="/#wall">Live wall</a><a href="/embed/">Embed widgets</a><span class="sep" aria-hidden="true"></span><a class="ext" href="https://albertamesh.ca/" target="_blank" rel="noopener">Alberta Mesh ↗</a><a class="ext" href="https://potato.meshradionetworks.com/" target="_blank" rel="noopener">Mesh Radio Networks ↗</a><a class="ext" href="https://yyc.meshmapper.net/?preset=all&amp;m=std&amp;l=rep.rcov.nz&amp;cm=std&amp;lat=51.05656&amp;lon=-114.10454&amp;zoom=10.44" target="_blank" rel="noopener">MeshMapper ↗</a><a class="ext" href="https://meshmonitoring.com/" target="_blank" rel="noopener">meshmonitoring.com ↗</a><a class="ext" href="https://github.com/wykweb/mesh-hub" target="_blank" rel="noopener" aria-label="GitHub: source code for this hub">GitHub ↗</a></div></div></nav>
 
 <style>
 .hero{background:var(--band);color:#eaf4f0;padding-bottom:0}
@@ -164,6 +164,7 @@ const S=[
  {id:'meshview4',k:'Packet explorer',name:'MeshView 4',short:'MeshView 4',url:'https://meshview4.meshmonitoring.com',g:'Dashboards',net:['Meshtastic'],area:'YYC',d:'MeshView instance for the Calgary mesh. Also at yycmesh.meshmonitoring.com.'},
  {id:'mesheye',k:'Monitor (test)',name:'MeshEye',short:'MeshEye',url:'https://mesheye.meshmonitoring.com',g:'Dashboards',net:['Meshtastic'],area:'YYC',d:'Test install of the MeshEye monitor, fed by the YYC Meshtastic feed.',test:1},
  {id:'cartoyyc',k:'Live map',name:'YYC MeshCore Carto',short:'Carto',url:'https://cartoyyc.meshmonitoring.com',g:'Maps and analyzers',net:['MeshCore'],area:'YYC',d:'CartoLite map centred on Calgary, merging two MeshCore feeds into one view.'},
+ {id:'meshmapper',k:'Wardriving map',name:'MeshMapper YYC',short:'MeshMapper',url:'https://yyc.meshmapper.net/?preset=all&m=std&l=rep.rcov.nz&cm=std&lat=51.05656&lon=-114.10454&zoom=10.44',frame:'https://yyc.meshmapper.net/embed.php?lat=51.05656&lon=-114.10454&zoom=10&geofence=0',g:'Maps and analyzers',net:['MeshCore'],area:'YYC',d:'MeshMapper, the wardriving platform for MeshCore: coverage squares from drives, repeaters with their range, and a leaderboard. Run by the MeshMapper project; not checked by this hub.',ext:1,more:[['Leaderboard','https://yyc.meshmapper.net/leaderboard.php']]},
  {id:'corescope',k:'Network analyzer',name:'CoreScope YYC',short:'CoreScope',url:'https://corescopeyyc.meshmonitoring.com',g:'Maps and analyzers',net:['MeshCore'],area:'YYC',d:'MeshCore analyzer: observers, packets, routes and repeaters on the YYC network.'},
  {id:'bearclaw',k:'Lagoon',name:'Calgary Mesh',short:'Calgary',url:'https://bearclawyyc.meshmonitoring.com',g:'Lagoon editions',net:['Meshtastic'],area:'YYC',d:'Krabs Lagoon view of Calgary Meshtastic, fed by MeshDash.'},
  {id:'canadamesh',k:'Lagoon',name:'Canada Mesh',short:'Canada',url:'https://canadamesh.meshmonitoring.com',g:'Lagoon editions',net:['Meshtastic'],area:'Canada',d:'Krabs Lagoon edition built from the Canadaverse Meshtastic feed.'},
@@ -192,7 +193,7 @@ const S=[
 ];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const host=u=>u.replace('https://','');
+const host=u=>u.replace('https://','').split(/[/?]/)[0];
 const col=n=>n.length>1?'url(#both)':n[0]==='Meshtastic'?'var(--mt)':'var(--mc)';
 const sandboxed=/claude|anthropic|usercontent/.test(location.hostname);
 const status={};
@@ -252,16 +253,16 @@ function cards(){
   const list=S.filter(s=>(filter==='All'||(filter==='Running'&&!s.paused)||(filter==='Paused'&&s.paused)||s.net.includes(filter)||s.g===filter||(filter==='Home-hosted'&&s.home))&&(!q||(s.name+s.url+s.d+s.area).toLowerCase().includes(q)));
   const groups=[...new Set(list.map(s=>s.g))];
   $('#cards').innerHTML=list.length?groups.map(g=>`<h3 class="grp">${esc(g)}</h3><div class="grid">${list.filter(s=>s.g===g).map(s=>`
-    <article class="card"${s.paused?' style="opacity:.72"':''}><h3><span class="st ${status[s.id]||''}" title="${s.paused?'Paused':status[s.id]==='up'?'Up'+(upt[s.id]&&upt[s.id].minutes>=60?' · '+upt[s.id].uptime24h+'% in 24 h':''):status[s.id]==='down'?'Not answering':'Checking…'}"></span>${esc(s.name)}</h3>
+    <article class="card"${s.paused?' style="opacity:.72"':''}><h3><span class="st ${status[s.id]||''}" title="${s.ext?'Run by another project; not checked by this hub':s.paused?'Paused':status[s.id]==='up'?'Up'+(upt[s.id]&&upt[s.id].minutes>=60?' · '+upt[s.id].uptime24h+'% in 24 h':''):status[s.id]==='down'?'Not answering':'Checking…'}"></span>${esc(s.name)}</h3>
     <div class="url">${esc(host(s.url))}</div>
     <div class="tags">${s.net.map(n=>tag(n,n==='Meshtastic'?'var(--mt)':'var(--mc)')).join('')}${tag(s.area,'var(--mute)')}${s.test?tag('Test','var(--acc)'):''}${s.lock?tag('Sign-in','var(--acc)'):''}${s.paused?tag('Paused','var(--mute)'):''}</div>
     <p>${esc(s.d)}</p>
-    <div class="acts"><a class="btn pri" href="${s.url}" target="_blank" rel="noopener">Open</a><button class="btn" data-p="${s.id}">Preview</button></div></article>`).join('')}</div>`).join(''):`<p class="empty">No sites match that search.</p>`;
+    <div class="acts"><a class="btn pri" href="${s.url}" target="_blank" rel="noopener">Open</a>${(s.more||[]).map(([l,u])=>`<a class="btn" href="${u}" target="_blank" rel="noopener">${esc(l)}</a>`).join('')}<button class="btn" data-p="${s.id}">Preview</button></div></article>`).join('')}</div>`).join(''):`<p class="empty">No sites match that search.</p>`;
 }
 $('#cards').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openPrev(b.dataset.p)});
 
 /* embeds */
-const frame=s=>sandboxed?`<div class="ph"><div>Live previews show when this page is hosted on meshmonitoring.com or opened from the file.<br><br><a class="btn pri" style="display:inline-flex;padding:0 18px" href="${s.url}" target="_blank" rel="noopener">Open ${esc(s.name)}</a></div></div>`:`<iframe src="${s.url}" title="${esc(s.name)}" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
+const frame=s=>sandboxed?`<div class="ph"><div>Live previews show when this page is hosted on meshmonitoring.com or opened from the file.<br><br><a class="btn pri" style="display:inline-flex;padding:0 18px" href="${s.url}" target="_blank" rel="noopener">Open ${esc(s.name)}</a></div></div>`:`<iframe src="${s.frame||s.url}" title="${esc(s.name)}" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
 const head=(s,x)=>`<header><span class="st" style="background:${s.net.length>1?'linear-gradient(90deg,var(--mt) 50%,var(--mc) 50%)':col(s.net)}"></span>${esc(s.name)}<a href="${s.url}" target="_blank" rel="noopener">Open in new tab</a>${x||''}</header>`;
 function openPrev(id){const s=S.find(x=>x.id===id);sel=id;draw();$('#ovpane').innerHTML=head(s,'<button id="cls" aria-label="Close preview">×</button>')+frame(s);$('#ov').classList.add('on');$('#cls').focus()}
 function closePrev(){$('#ov').classList.remove('on');$('#ovpane').innerHTML='';sel=null;draw()}

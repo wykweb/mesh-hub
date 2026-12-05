@@ -10,6 +10,7 @@
 //   /stats/meshcore.json  YYC MeshCore repeaters, companions and rooms (from the YYC Krabs Lagoon snapshot)
 //   /stats/meshrf.json    latest packets the Mesh RF Gateway put on air (its public history page)
 //   /stats/meshcorelive.json  MeshCore YYC observers, busiest paths and repeaters (live.meshcore.ca)
+//   /stats/meshmapper.json    MeshMapper YYC leaderboards, observers and best repeaters (needs MESHMAPPER_KEY on the server)
 //   /stats/meshobservers.json every YYC MeshCore observer: online or not, packets in 1 h / 24 h, 24 h hourly history
 const http = require('http'), net = require('net'), fs = require('fs');
 const DATA = '/data';
@@ -198,7 +199,7 @@ async function readSites() {
     const block = html.slice(html.indexOf('const S=['), html.indexOf('];', html.indexOf('const S=[')));
     const list = [];
     for (const m of block.matchAll(/\{id:'([^']+)'[^\n]*?name:'([^']*)'[^\n]*?url:'([^']+)'[^\n]*\}/g))
-      list.push({ id: m[1], name: m[2], url: m[3], paused: /paused:1/.test(m[0]), lock: /lock:1/.test(m[0]) });
+      if (!/ext:1/.test(m[0])) list.push({ id: m[1], name: m[2], url: m[3], paused: /paused:1/.test(m[0]), lock: /lock:1/.test(m[0]) });   // other projects' sites are not checked
     if (list.length) siteList = list;
   } catch (e) { log('site list failed', e.message); }
 }
@@ -346,6 +347,59 @@ async function observers() {
     online: list.filter(o => o.online).length, total: list.length, observers: list });
 }
 
+/* ---------------- MeshMapper YYC (wardriving for MeshCore) ---------------- */
+// Uses MeshMapper's documented APIs with a key from the server environment (MESHMAPPER_KEY; never in
+// this repo or in a page). Leaderboards rebuild about once a day, so they are read hourly; observers every
+// 30 minutes; repeaters (best ping count and range) every 6 hours and only with an integration key.
+// Without a key the feed says so and the widget shows a notice.
+const MMKEY = env.MESHMAPPER_KEY || '', MMREGION = env.MESHMAPPER_REGION || 'YYC';
+const mm = loadState('meshmapper.json', { boards: null, observers: null, repeaters: null, t: {} });
+function mmGet(url) {
+  return new Promise((res, rej) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+    fetch(url, { headers: { 'X-API-Key': MMKEY, 'Accept': 'application/json', 'User-Agent': 'meshmonitoring-hub (hub.meshmonitoring.com)' }, signal: ctl.signal })
+      .then(async r => { clearTimeout(t); if (!r.ok) { const e = new Error(r.status + ' ' + (await r.text()).slice(0, 120)); e.status = r.status; e.retry = +r.headers.get('retry-after') || 0; throw e; } return r.json(); })
+      .then(res, e => { clearTimeout(t); rej(e); });
+  });
+}
+const mmRow = r => ({ rank: r.rank, user: r.user, points: r.points, account: !!r.account });
+async function meshmapper() {
+  const now = sec(Date.now()), due = (k, s) => !mm.t[k] || now - mm.t[k] >= s;
+  if (MMKEY) {
+    if (due('boards', 3600)) try {
+      const j = await mmGet(`https://meshmapper.net/get_leaderboard.php?region=${MMREGION}`);
+      const b = j.boards || {};
+      mm.boards = { name: j.name, generated: j.generated_at, weekly: (b.weekly || []).map(mmRow), all_time: (b.all_time || []).map(mmRow),
+        explorers: (b.explorers || []).map(mmRow), pioneers: (b.pioneers || []).map(mmRow), airtime_savers: (b.airtime_savers || []).map(mmRow),
+        repeater_admins: (b.repeater_admins || []).map(mmRow) };
+      mm.t.boards = now; mm.err = null;
+    } catch (e) { mm.err = 'leaderboard ' + (e.status || e.message); mm.t.boards = now - 3600 + Math.max(600, e.retry || 0); log('meshmapper leaderboard', e.message); }
+    if (due('observers', 1800)) try {
+      const j = await mmGet(`https://meshmapper.net/get_observers.php?region=${MMREGION}`);
+      mm.observers = { generated: j.generated_at, list: (j.observers || []).map(o => ({ name: o.name || (o.pubkey || '').slice(0, 6), status: o.status, mqtt: o.mqtt_status, last: o.last_status, firmware: o.firmware })) };
+      mm.t.observers = now;
+    } catch (e) { mm.t.observers = now - 1800 + Math.max(600, e.retry || 0); log('meshmapper observers', e.message); }
+    if (due('repeaters', 6 * 3600)) try {
+      const j = await mmGet(`https://${MMREGION.toLowerCase()}.meshmapper.net/get_repeaters.php`);
+      const list = (Array.isArray(j) ? j : j.repeaters || []).map(r => {
+        const d = (r.range && r.range.disc) || {}, f = (r.range && r.range.first_hop) || {};
+        return { name: r.name, enabled: r.enabled, last: r.last_heard, located: !!(r.lat || r.lon),
+          pings: (d.n || 0) + (f.n || 0), range: Math.max(d.p95_km || 0, f.p95_km || 0) || null };
+      });
+      mm.repeaters = { generated: now, total: list.length, active7d: list.filter(r => r.last && now - r.last < 7 * 86400).length,
+        located: list.filter(r => r.located).length,
+        byPings: list.filter(r => r.pings).sort((a, b) => b.pings - a.pings).slice(0, 10).map(r => ({ name: r.name, value: r.pings })),
+        byRange: list.filter(r => r.range).sort((a, b) => b.range - a.range).slice(0, 10).map(r => ({ name: r.name, value: Math.round(r.range * 10) / 10 })) };
+      mm.t.repeaters = now;
+    } catch (e) { mm.t.repeaters = now - 6 * 3600 + (e.status === 403 || e.status === 401 ? 6 * 3600 : Math.max(900, e.retry || 0)); log('meshmapper repeaters', e.message); }
+    saveState('meshmapper.json', mm);
+  }
+  const obs = mm.observers ? mm.observers.list : null;
+  publish('meshmapper', { updated: now, region: MMREGION, source: 'meshmapper.net', keyed: !!MMKEY, error: mm.err || null,
+    boards: mm.boards, repeaters: mm.repeaters,
+    observers: obs ? { generated: mm.observers.generated, online: obs.filter(o => o.status === 'online').length, stale: obs.filter(o => o.status === 'stale').length, total: obs.length, list: obs } : null });
+}
+
 /* ---------------- Mesh RF Gateway public history ---------------- */
 // The history page lists times in the Pi's local time (Alberta, UTC-6 all year).
 const unesc = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -388,4 +442,5 @@ every(meshcore, 120000, 'meshcore');
 every(meshcoreChat, 120000, 'meshcoreChat');
 every(meshcoreStats, 300000, 'meshcoreStats');
 every(observers, 60000, 'observers');
+every(meshmapper, 300000, 'meshmapper');
 setInterval(readSites, 30 * 60000);

@@ -1,6 +1,6 @@
 # Mesh Monitoring Hub stats collector - serves /stats/*.json on hub.meshmonitoring.com
 # Downloads stats/stats.js from this repo when it starts (restart the project to update it).
-# YYC_HOST and YYC_PORT are set in the project's environment on the server, not here.
+# YYC_HOST, YYC_PORT and MESHMAPPER_KEY are set in the project's environment on the server, not here.
 name: meshhub-stats
 
 services:
@@ -12,6 +12,7 @@ services:
       - MD=http://meshdash:8080
       - YYC_HOST=${YYC_HOST}
       - YYC_PORT=${YYC_PORT}
+      - MESHMAPPER_KEY=${MESHMAPPER_KEY:-}
       - CV_HOST=mqtt.mt.gt
       - CV_PORT=1883
       - US_HOST=mqtt.meshtastic.org
