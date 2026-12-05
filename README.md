@@ -60,3 +60,4 @@ This repo is public. Keep logins, passwords, API keys, tokens and private broker
   (Malla chat every minute and stats every 5 min as for the other Mallas; MeshMonitor from its public `/api/unified/messages`, every minute).
 - `embed/unified.html` — YYC MeshMonitor unified messages: every source's channel chat merged, with source pills and a channel menu.
   Feed: `/stats/unified.json`, from its public `/api/unified/messages` (latest 100 each minute; keeps 7 days, up to 1,500).
+- `embed/carto.html` — the live YYC MeshCore Carto map (cartoyyc.meshmonitoring.com) in a hub frame; options turn on repeater coverage (scopes), its window and mode.

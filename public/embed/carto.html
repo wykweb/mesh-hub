@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>YYC MeshCore Carto</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+html,body{height:100%}
+.wrap{height:100%;display:flex;flex-direction:column}
+.top{margin-bottom:8px}
+.box{flex:1;min-height:260px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0f1a1c}
+.box iframe{width:100%;height:100%;border:0;display:block}
+.foot{padding-top:5px}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title>YYC MeshCore Carto</h2></div>
+<div class="box" id="box"></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+// A frame around the live YYC MeshCore Carto map (CartoLite) at cartoyyc.meshmonitoring.com.
+// options: scopes=1 turns on repeater coverage (scopes)   hours=1|6|24 (default 24)   mode=highlight|isolate
+//          focus=#scope (optional, one scope name)
+const { Q, esc } = MW;
+const BASE = 'https://cartoyyc.meshmonitoring.com/';
+const u = new URLSearchParams();
+if (Q.get('scopes') === '1') {
+  u.set('repeater_scopes', 'on');
+  u.set('scope_hours', ['1', '6'].includes(Q.get('hours')) ? Q.get('hours') : '24');
+  u.set('scope_mode', Q.get('mode') === 'isolate' ? 'isolate' : 'highlight');
+  const f = Q.get('focus');
+  if (f && /^[#$][^,\s]{1,60}$/.test(f)) u.set('scope_focus', f);
+}
+const src = BASE + (u.toString() ? '?' + u : '');
+document.getElementById('box').innerHTML = `<iframe src="${esc(src)}" title="YYC MeshCore Carto live map" loading="lazy" allow="fullscreen"></iframe>`;
+document.getElementById('foot').innerHTML = `Live map: <a href="${esc(src)}" target="_blank" rel="noopener">YYC MeshCore Carto</a> · CartoLite by n30nex`;
+MW.start('carto', 'status.json', () => {}, 3600000);   // sizing and the title option; no feed needed
+}
+</script></body></html>
