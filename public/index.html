@@ -292,7 +292,7 @@ async function check(){
   }catch(e){$('#statusnote').textContent=sandboxed?'Status dots light up on hub.meshmonitoring.com.':'Site status is not available right now.'}
 }
 /* broker health */
-const B=[{k:'yyc',name:'YYC (mine)',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'}];
+const B=[{k:'yyc',name:'YYC (Custom MQTT)',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'}];
 let BD=null,range=store.get('hubRange',24);
 const fmt=n=>n==null?'—':n>=10000?(n/1000).toFixed(1)+'k':String(n);
 const ago=s=>s==null?'—':s<60?s+' s':s<3600?Math.round(s/60)+' min':Math.round(s/3600)+' h';
