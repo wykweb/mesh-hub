@@ -14,8 +14,8 @@ html,body{background:transparent}
 <script>
 {
 const { Q, esc, fmt, start } = MW;
-// options: broker=yyc|cv|us
-const B = { yyc: 'YYC broker', cv: 'Canadaverse broker', us: 'Meshtastic broker' };
+// options: broker=yyc|cv|us|rf
+const B = { yyc: 'YYC broker', cv: 'Canadaverse broker', us: 'Meshtastic broker', rf: 'Mesh RF Gateway broker' };
 const k = B[Q.get('broker')] ? Q.get('broker') : 'yyc';
 start('badge', 'brokers.json', d => {
   const n = d.now[k] || {}, live = n.status === 'live';

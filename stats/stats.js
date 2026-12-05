@@ -37,12 +37,60 @@ const feeds = {};                       // name -> JSON string served at /stats/
 const publish = (name, obj) => { feeds[name] = JSON.stringify(obj); };
 const sec = ms => Math.round(ms / 1000);
 
+/* ---------------- Mesh RF Gateway broker: own read-only MQTT connection ---------------- */
+// A tiny MQTT 3.1.1 reader (no packages needed): logs in with the read-only RF_USER, subscribes to #,
+// counts messages. RF_HOST, RF_PORT, RF_USER and RF_PASS come only from the server environment.
+const rf = { count: 0, last: 0, up: false, drops: [], sock: null };
+function mqttStr(str) { const b = Buffer.from(str, 'utf8'); return Buffer.concat([Buffer.from([b.length >> 8, b.length & 255]), b]); }
+function mqttPacket(type, body) {
+  const len = []; let n = body.length;
+  do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; len.push(d); } while (n > 0);
+  return Buffer.concat([Buffer.from([type]), Buffer.from(len), body]);
+}
+function rfConnect() {
+  if (!env.RF_HOST || !env.RF_USER) return;
+  let buf = Buffer.alloc(0), ping = null, wasUp = false;
+  const s = net.connect({ host: env.RF_HOST, port: +env.RF_PORT || 1883 });
+  rf.sock = s;
+  s.setTimeout(90000, () => s.destroy());
+  s.on('connect', () => {
+    const vh = Buffer.concat([mqttStr('MQTT'), Buffer.from([4, 0xC2, 0, 60])]);   // level 4, user+pass+clean session, keepalive 60 s
+    s.write(mqttPacket(0x10, Buffer.concat([vh, mqttStr('hubstats-' + Math.random().toString(36).slice(2, 8)), mqttStr(env.RF_USER), mqttStr(env.RF_PASS || '')])));
+  });
+  s.on('data', d => {
+    buf = Buffer.concat([buf, d]);
+    for (;;) {
+      if (buf.length < 2) break;
+      let mult = 1, len = 0, i = 1, b;
+      do { if (i >= buf.length) return; b = buf[i++]; len += (b & 127) * mult; mult *= 128; } while (b & 128 && i < 6);
+      if (buf.length < i + len) break;
+      const type = buf[0] >> 4, body = buf.subarray(i, i + len); buf = buf.subarray(i + len);
+      if (type === 2) {                       // CONNACK
+        if (body[1] !== 0) { log('rf broker refused login, code', body[1]); rf.refused = true; s.destroy(); return; }
+        rf.refused = false;
+        rf.up = true; wasUp = true;
+        s.write(mqttPacket(0x82, Buffer.concat([Buffer.from([0, 1]), mqttStr('#'), Buffer.from([0])])));
+        ping = setInterval(() => s.write(Buffer.from([0xC0, 0])), 30000);
+      } else if (type === 3) { rf.count++; rf.last = Date.now(); }
+    }
+  });
+  const end = () => {
+    if (ping) clearInterval(ping); ping = null;
+    if (wasUp) { rf.drops.push(Date.now()); wasUp = false; }
+    rf.up = false; rf.sock = null;
+    setTimeout(rfConnect, rf.refused ? 300000 : 15000);   // a refused login waits 5 minutes
+  };
+  s.on('close', end); s.on('error', e => log('rf broker', e.code || e.message));
+}
+rfConnect();
+
 /* ---------------- brokers (unchanged behaviour) ---------------- */
 const KEEP = 2880;
 const NETS = [
   { k: 'yyc', key: 'YYC', host: env.YYC_HOST, port: +env.YYC_PORT },
   { k: 'cv', key: 'Canadaverse', host: env.CV_HOST, port: +env.CV_PORT },
   { k: 'us', key: 'USA Mesh', host: env.US_HOST, port: +env.US_PORT },
+  { k: 'rf', key: 'Mesh RF Gateway', host: env.RF_HOST, port: +env.RF_PORT || 1883, own: true },
 ];
 let bst = loadState('brokers.json.state', { points: [], prev: null, now: {} });
 function connectMs(host, port) {
@@ -62,18 +110,20 @@ async function brokers() {
   const lat = await Promise.all(NETS.map(n => connectMs(n.host, n.port)));
   const row = [sec(now)], prev = bst.prev, cur = { t: now }, nowOut = {};
   NETS.forEach((n, i) => {
-    const rec = h && h.received ? h.received[n.key] : undefined;
+    const rec = n.own ? (env.RF_HOST ? rf.count : undefined) : h && h.received ? h.received[n.key] : undefined;
     cur[n.k] = rec;
     let mpm = null;
     if (rec != null && prev && prev[n.k] != null && rec >= prev[n.k] && now > prev.t)
       mpm = Math.round((rec - prev[n.k]) / ((now - prev.t) / 60000));
-    const status = h && h.status ? h.status[n.key] || 'unknown' : 'unknown';
+    rf.drops = rf.drops.filter(t => now - t < 86400000);
+    const status = n.own ? (!env.RF_HOST ? 'unknown' : rf.up && rf.last && now - rf.last < 300000 ? 'live' : rf.up ? 'connected' : 'offline')
+      : h && h.status ? h.status[n.key] || 'unknown' : 'unknown';
     const up = status === 'live' ? 1 : 0;
     row.push(mpm, up, lat[i]);
     nowOut[n.k] = {
       status, up, mpm, connectMs: lat[i],
-      lastMessageSecondsAgo: h && h.lastMessageSecondsAgo ? h.lastMessageSecondsAgo[n.key] ?? null : null,
-      disconnects24h: h && h.disconnects24h ? h.disconnects24h[n.key] ?? null : null,
+      lastMessageSecondsAgo: n.own ? (rf.last ? Math.round((now - rf.last) / 1000) : null) : h && h.lastMessageSecondsAgo ? h.lastMessageSecondsAgo[n.key] ?? null : null,
+      disconnects24h: n.own ? (env.RF_HOST ? rf.drops.length : null) : h && h.disconnects24h ? h.disconnects24h[n.key] ?? null : null,
     };
   });
   bst.prev = cur;
@@ -81,7 +131,7 @@ async function brokers() {
   if (bst.points.length > KEEP) bst.points.splice(0, bst.points.length - KEEP);
   bst.now = nowOut;
   publish('brokers', { updated: sec(now), source: h ? 'ok' : 'meshdash unreachable',
-    cols: ['t', 'yyc_mpm', 'yyc_up', 'yyc_ms', 'cv_mpm', 'cv_up', 'cv_ms', 'us_mpm', 'us_up', 'us_ms'],
+    cols: ['t', 'yyc_mpm', 'yyc_up', 'yyc_ms', 'cv_mpm', 'cv_up', 'cv_ms', 'us_mpm', 'us_up', 'us_ms', 'rf_mpm', 'rf_up', 'rf_ms'],
     now: nowOut, points: bst.points });
   saveState('brokers.json.state', bst);
 }

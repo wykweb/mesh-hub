@@ -37,7 +37,7 @@ function tell(){try{parent.postMessage({meshWidget:WID,height:document.documentE
 new ResizeObserver(tell).observe(document.body);
 
 if(Q.get('title')==='0')$('#ttl').remove();
-const ALL=[{k:'yyc',name:'YYC',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'}];
+const ALL=[{k:'yyc',name:'YYC',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'},{k:'rf',name:'Mesh RF Gateway',i:10,c:'#9b6be6'}];
 const want=(Q.get('brokers')||'yyc,cv,us').split(',');const B=ALL.filter(b=>want.includes(b.k));
 let BD=null,range=[6,24,48].includes(+Q.get('range'))?+Q.get('range'):24;
 const fmt=n=>n==null?'—':n>=10000?(n/1000).toFixed(1)+'k':String(n);
@@ -46,8 +46,8 @@ const bro=new ResizeObserver(es=>es.forEach(e=>bdraw(e.target)));
 function bview(){
   document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===range));
   if(!BD||!BD.points)return;bro.disconnect();
-  const cut=Date.now()/1000-range*3600,P=BD.points.filter(p=>p[0]>=cut);
-  $('#bgrid').innerHTML=B.map(b=>{const n=BD.now[b.k]||{},live=n.status==='live';
+  const cut=Date.now()/1000-range*3600,PA=BD.points.filter(p=>p[0]>=cut);
+  $('#bgrid').innerHTML=B.map(b=>{const n=BD.now[b.k]||{},live=n.status==='live',P=PA.filter(p=>p.length>b.i);
     const ms=P.map(p=>p[b.i+2]).filter(v=>v!=null),avg=ms.length?Math.round(ms.reduce((a,v)=>a+v,0)/ms.length):null;
     const upP=P.length?Math.round(100*P.filter(p=>p[b.i+1]===1).length/P.length):null;
     const step=Math.max(1,Math.ceil(P.length/100)),seg=[];for(let j=0;j<P.length;j+=step){seg.push(P.slice(j,j+step).some(p=>p[b.i+1]!==1)?'var(--acc)':'var(--mt)')}
@@ -61,7 +61,7 @@ function bview(){
 }
 function bdraw(s){
   const b=B.find(x=>x.k===s.parentElement.dataset.k);if(!BD||!b)return;
-  const W=s.clientWidth,H=s.clientHeight,t1=Date.now()/1000,t0=t1-range*3600,P=BD.points.filter(p=>p[0]>=t0);
+  const W=s.clientWidth,H=s.clientHeight,t1=Date.now()/1000,t0=t1-range*3600,P=BD.points.filter(p=>p[0]>=t0&&p.length>b.i);
   if(P.length<2){s.innerHTML=`<text x="0" y="${H/2}">Collecting data…</text>`;return}
   const mx=Math.max(1,...P.map(p=>p[b.i]).filter(v=>v!=null))*1.12,X=t=>(t-t0)/(t1-t0)*W,Y=v=>H-16-(v/mx)*(H-28);
   let d='',a='',open=false;
