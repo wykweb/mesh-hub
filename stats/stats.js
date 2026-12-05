@@ -514,9 +514,9 @@ function publishMallaGroup(feed, list) {
   const sites = {};
   for (const [id, name, url] of list) {
     const st = mallaState[id] || {};
-    const msgs = st.msgs ? [...st.msgs.values()].sort((a, b) => a.t - b.t).slice(-150) : [];
+    const all = st.msgs ? [...st.msgs.values()].sort((a, b) => a.t - b.t) : [], msgs = all.slice(-150);
     sites[id] = { name, url, up: !!st.ok && now - st.ok < 300, stats: st.stats || null,
-      chat24h: msgs.filter(m => now - m.t < 86400).length,
+      chat24h: all.filter(m => now - m.t < 86400).length,
       messages: msgs.map(m => ({ t: m.t, from: m.from, short: m.short, chan: m.ch, text: m.text, heard: m.gws.size, reply: m.reply || undefined })) };
   }
   publish(feed, { updated: now, sites });
