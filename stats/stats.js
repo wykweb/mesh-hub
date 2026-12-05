@@ -462,7 +462,7 @@ function publishMalla() {
 }
 
 /* ---------------- Mesh RF Gateway public history ---------------- */
-// The history page lists times in the Pi's local time (Alberta, UTC-6 all year).
+// The history page lists times in Alberta time (UTC-6 all year).
 const unesc = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 async function meshrf() {
   let html;
