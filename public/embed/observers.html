@@ -74,7 +74,7 @@ function render(d) {
       <div class="hd"><span class="st${o.online ? ' on' : ''}" aria-hidden="true"></span><span class="nm" title="${esc(o.name)}">${esc(o.name)}</span><span class="state">${o.online ? 'Online' : 'Offline'}</span></div>
       <div class="meta"><span title="${esc(o.type)}">${esc(kind(o.type))}</span>${o.latestHour != null ? `<span title="${hr(D.latestHour)}–${hr(D.latestHour + 3600)}, the newest full hour on live.meshcore.ca"><span class="n">${fmt(o.latestHour)}</span> latest hour</span>` : ''}<span><span class="n">${fmt(o.obs24h)}</span> in 24 h</span></div>
       ${strip(o)}</li>`).join('')}</ul>` : `<p class="empty">No ${show} observers right now.</p>`;
-  const have = hist && D.observers.some(o => o.hours && o.hours.filter(Boolean).length > 1);
+  const have = hist && D.observers.some(o => o.hours && o.hours.filter(h => h[1] != null).length >= 20);
   document.getElementById('key').innerHTML = hist ? `<span><i class="st on" style="animation:none"></i>online, sending packets to live.meshcore.ca</span><span><i class="st"></i>offline, disconnected or paused</span><span>Bars: the last 24 hours, one per hour, taller = more packets observed; green = online that hour${have ? '' : ' (history is still filling in)'}</span>` : '';
   MW.foot(document.getElementById('foot'), D.updated, null, 'live.meshcore.ca observers');
   document.querySelector('#foot a').href = 'https://live.meshcore.ca/?tab=Observers&iata=YYC';
