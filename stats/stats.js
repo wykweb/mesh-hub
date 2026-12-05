@@ -9,6 +9,7 @@
 //   /stats/status.json    up/down and 24 h uptime for every site on the hub
 //   /stats/meshcore.json  YYC MeshCore repeaters, companions and rooms (from the YYC Krabs Lagoon snapshot)
 //   /stats/meshrf.json    latest packets the Mesh RF Gateway put on air (its public history page)
+//   /stats/meshcorelive.json  MeshCore YYC observers, busiest paths and repeaters (live.meshcore.ca)
 const http = require('http'), net = require('net'), fs = require('fs');
 const DATA = '/data';
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -149,7 +150,7 @@ async function meshdash() {
       packetsLastHour: perHour[perHour.length - 1] || 0, hours: hourKeys.map(sec), packetsPerHour: perHour, topTalkers24h: top };
   }
   const historyHours = Math.min(24, Math.max(0, Math.round((now - (Math.min(...Object.keys(mst.hours).map(Number)) || now)) / HOUR)));
-  publish('glance', { updated: sec(now), historyHours, note: 'Packets and talkers are counted by the hub from MeshDash, starting when the hub began collecting.', nets: glance });
+  mdGlance = { historyHours, nets: glance }; publishGlance();
   saveState('meshdash.state', mst);
 }
 
@@ -233,6 +234,14 @@ async function status() {
   saveState('status.state', sst);
 }
 
+/* glance.json combines the Meshtastic networks (MeshDash) and MeshCore YYC (Krabs Lagoon snapshot) */
+let mdGlance = null, mcGlance = null;
+function publishGlance() {
+  const nets = Object.assign({}, mdGlance ? mdGlance.nets : {}, mcGlance ? { MeshCore: mcGlance } : {});
+  publish('glance', { updated: sec(Date.now()), historyHours: mdGlance ? mdGlance.historyHours : 0,
+    note: 'Packets and talkers are counted by the hub from MeshDash, starting when the hub began collecting. MeshCore YYC numbers come from live.meshcore.ca.', nets });
+}
+
 /* ---------------- MeshCore YYC from the Krabs Lagoon snapshot ---------------- */
 async function meshcore() {
   let s;
@@ -246,6 +255,51 @@ async function meshcore() {
     lastHour: count(HOUR), last24h: count(24 * HOUR), last7d: count(7 * 24 * HOUR), total: (s.nodes || []).length,
     observers24h: (s.nodes || []).filter(n => n.observer && now - n.lastSeen < 24 * HOUR).length,
     links: (s.links || []).length, stats: s.stats || null, recent });
+}
+
+/* ---------------- MeshCore YYC analytics from live.meshcore.ca ---------------- */
+// The same public numbers MeshDash shows on its MeshCore Analytics and Nodes tabs. Every 5 minutes.
+async function meshcoreStats() {
+  const now = Date.now(), since = now - 24 * HOUR, q = 'iata=YYC&';
+  const api = async p => (await get(MCAPI + p, { timeout: 20000 })).body;
+  let series, types, top, nodes, obsDir, obsTop, routes;
+  try {
+    [series, types, top, nodes, obsDir, obsTop, routes] = await Promise.all([
+      api(`/stats/series?${q}since=${since}&until=${now}`), api(`/stats/node-types?iata=YYC`),
+      api(`/stats/top-nodes?${q}since=${since}&limit=15`), api(`/nodes?iatas=YYC&limit=500`),
+      api(`/observers/directory?iatas=YYC`), api(`/stats/top-observers?${q}since=${since}&limit=50`),
+      api(`/routes?iata=YYC&limit=200`)]);
+  } catch (e) { log('meshcore stats failed', e.message); return; }
+  const hours = (series.hours || []).map(h => ({ t: sec(h.hour), u: h.values ? h.values.uniquePackets || 0 : 0, o: h.values ? h.values.observations || 0 : 0, obs: h.values ? h.values.activeObservers || 0 : 0, done: h.status === 'complete' }));
+  const nl = nodes.items || nodes || [];
+  const heard = ms => nl.filter(n => n.lastSeen && now - n.lastSeen < ms).length;
+  const lastDone = [...hours].reverse().find(h => h.done);
+  const tn = {}; for (const t of types || []) tn[t.nodeTypeName] = t.count;
+  mcGlance = { kind: 'meshcore', region: 'YYC',
+    uniquePackets24h: hours.reduce((a, h) => a + h.u, 0), observations24h: hours.reduce((a, h) => a + h.o, 0),
+    activeObservers: lastDone ? lastDone.obs : null, knownNodes: nl.length, heard1h: heard(HOUR), heard24h: heard(24 * HOUR),
+    nodeTypes: { companion: tn.companion || 0, repeater: tn.repeater || 0, room: tn.room_server || 0 },
+    chat24h: [...mcMsgs.values()].filter(m => now / 1000 - m.t < 86400).length,
+    packetsLastHour: hours.length ? hours[hours.length - 1].u : 0,
+    hours: hours.map(h => h.t), packetsPerHour: hours.map(h => h.u),
+    topTalkers24h: (top || []).map(n => ({ name: n.nodeName, short: null, role: n.nodeTypeName, count: n.observationCount, last: n.lastHeard ? sec(n.lastHeard) : null })) };
+  publishGlance();
+
+  // observers (as on live.meshcore.ca's Observers tab) and routes (as on MeshDash's Routes tab)
+  const top24 = {}; for (const o of obsTop || []) top24[o.observerId] = o.observationCount;
+  const observers = (obsDir.items || obsDir || []).map(o => ({ name: o.displayName, type: String(o.observerType || '').split('/')[0],
+    online: o.status === 'online', obs24h: top24[o.id] || 0, total: o.observationCount || 0 }))
+    .sort((a, b) => (b.online - a.online) || (b.obs24h - a.obs24h));
+  const rl = (routes.items || routes || []).filter(r => r.hops && r.hops.length);
+  const paths = rl.slice().sort((a, b) => b.observationCount - a.observationCount).slice(0, 10).map(r => ({
+    hops: r.hops.map(h => (h.node && h.node.name) || h.hashBytes), count: r.observationCount, last: r.lastSeen ? sec(r.lastSeen) : null }));
+  const carry = {};
+  for (const r of rl) for (const h of r.hops) { const nm = (h.node && h.node.name) || h.hashBytes; carry[nm] = (carry[nm] || 0) + (r.observationCount || 0); }
+  const repeaters = Object.entries(carry).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name, count]) => ({ name, count }));
+  publish('meshcorelive', { updated: sec(now), region: 'YYC', source: 'live.meshcore.ca',
+    observersOnline: observers.filter(o => o.online).length, observers, paths, repeaters,
+    nodeTypes: mcGlance.nodeTypes, knownNodes: mcGlance.knownNodes, heard1h: mcGlance.heard1h, heard24h: mcGlance.heard24h,
+    uniquePackets24h: mcGlance.uniquePackets24h });
 }
 
 /* ---------------- Mesh RF Gateway public history ---------------- */
@@ -288,4 +342,5 @@ every(meshrf, 60000, 'meshrf');
 every(meshdash, 120000, 'meshdash');
 every(meshcore, 120000, 'meshcore');
 every(meshcoreChat, 120000, 'meshcoreChat');
+every(meshcoreStats, 300000, 'meshcoreStats');
 setInterval(readSites, 30 * 60000);

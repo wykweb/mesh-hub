@@ -94,17 +94,18 @@ nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
 const H='https://hub.meshmonitoring.com/embed/';
 const NET=[['','All networks'],['YYC','YYC'],['Canadaverse','Canadaverse'],['USA Mesh','USA']];
 const NET1=[['YYC','YYC'],['Canadaverse','Canadaverse'],['USA Mesh','USA']];
+const NET2=[['Meshtastic',NET1],['MeshCore',[['MeshCore','MeshCore YYC']]]];
 const W=[
  {id:'status',t:'Site status board',d:'Up or down for every Mesh Monitoring site, with 24-hour uptime and answer time. Checked by the hub every minute; paused sites are shown as paused.',h:520,
   o:[{k:'paused',ty:'check',v:'0',l:'Hide paused sites'}]},
  {id:'chat',t:'Live mesh chat',d:'The latest chat from the YYC, Canadaverse and USA Meshtastic networks (as on MeshDash) and from the public YYC MeshCore channels (from live.meshcore.ca). View-only; senders muted on MeshDash stay hidden.',h:560,
   o:[{k:'net',ty:'radio2',rows:[['Meshtastic',[['','All Meshtastic'],['YYC','YYC'],['Canadaverse','Canadaverse'],['USA Mesh','USA']]],['MeshCore',[['MeshCore','MeshCore YYC'],['all','Everything (Meshtastic and MeshCore)']]]],l:'Network'},{k:'n',ty:'number',min:5,max:50,def:15,l:'Messages shown'},{k:'chan',ty:'text',l:'Only these channels (optional)',ph:'LongFast, TMNT, #bot'},{k:'max',ty:'number',min:150,max:1200,def:0,step:50,l:'Scroll after (px, 0 = no limit)'}]},
- {id:'glance',t:'Network at a glance',d:'Nodes online, nodes heard, MQTT gateways, packets this hour and chat for one network, with packets per hour over the last 24 hours. Sized for a sidebar.',h:330,
-  o:[{k:'net',ty:'radio',c:NET1,l:'Network'}]},
- {id:'talkers',t:'Top talkers',d:'The nodes that sent the most packets on one network in the last 24 hours. Map reports are left out so one flooding node does not fill the list.',h:560,
-  o:[{k:'net',ty:'radio',c:NET1,l:'Network'},{k:'n',ty:'number',min:3,max:15,def:10,l:'Nodes shown'}]},
- {id:'meshcore',t:'MeshCore YYC',d:'Calgary MeshCore repeaters, companions and rooms heard in the last hour, day or week, plus observers and the most recently heard nodes.',h:420,
-  o:[{k:'window',ty:'radio',c:[['','24 h'],['1h','1 h'],['7d','7 days']],l:'Start on'},{k:'recent',ty:'check',v:'0',l:'Hide the recently heard list'}]},
+ {id:'glance',t:'Network at a glance',d:'Nodes online, nodes heard, MQTT gateways, packets this hour and chat for one Meshtastic network, with packets per hour over 24 hours. For MeshCore YYC: nodes heard, observers online, unique packets, node types and unique packets per hour (from live.meshcore.ca, as on the MeshDash Analytics tab). Sized for a sidebar.',h:330,
+  o:[{k:'net',ty:'radio2',rows:NET2,l:'Network'}]},
+ {id:'talkers',t:'Top talkers',d:'The nodes that sent the most packets on one network in the last 24 hours. Map reports are left out so one flooding node does not fill the list. For MeshCore YYC: the most-heard nodes, as on the MeshDash Analytics tab.',h:560,
+  o:[{k:'net',ty:'radio2',rows:NET2,l:'Network'},{k:'n',ty:'number',min:3,max:15,def:10,l:'Nodes shown'}]},
+ {id:'meshcore',t:'MeshCore YYC',d:'Calgary MeshCore in three views visitors can switch between: an overview of repeaters, companions and rooms with recently heard nodes; the YYC observers with online status (as on live.meshcore.ca); and the most used paths and busiest repeaters (as on the MeshDash Routes tab).',h:520,
+  o:[{k:'view',ty:'radio',c:[['','Overview'],['observers','Observers'],['routes','Routes']],l:'Opens on'},{k:'window',ty:'radio',c:[['','24 h'],['1h','1 h'],['7d','7 days']],l:'Overview time window'},{k:'recent',ty:'check',v:'0',l:'Hide the recently heard list'}]},
  {id:'meshrf',t:'Mesh RF Gateway relay feed',d:'The latest US Meshtastic messages the Mesh RF Gateway put on the air in Calgary, from its public history.',h:560,
   o:[{k:'n',ty:'number',min:3,max:40,def:10,l:'Messages shown'},{k:'data',ty:'check',v:'1',l:'Also show data packets'},{k:'max',ty:'number',min:150,max:1200,def:0,step:50,l:'Scroll after (px, 0 = no limit)'}]},
  {id:'badge',t:'Broker badge',d:'A one-line live status pill for one MQTT broker: small enough for a footer, sidebar or forum signature.',h:44,w:'320px',notitle:1,

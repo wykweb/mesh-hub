@@ -6,34 +6,64 @@
 <style>
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
 .stats .card{padding:10px 12px}
-ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px}
-li{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:6px 11px;display:flex;gap:8px;align-items:center;font-size:14px}
-li .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.grid{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px}
+.grid li{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:6px 11px;display:flex;gap:8px;align-items:center;font-size:14px}
+.grid .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rows li{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:7px 11px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.rows .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows .meter{grid-column:1/3;height:5px;border-radius:3px;background:var(--line);overflow:hidden}.rows .meter i{display:block;height:100%;background:var(--mc);border-radius:3px}
+.path{overflow-wrap:anywhere;font-weight:600}.path .ar{color:var(--mute);font-weight:500;margin:0 4px}
+h3.sec{font-size:16px;margin:14px 0 8px}
 </style></head><body><div class="wrap">
-<div class="top"><h2 data-title>MeshCore YYC</h2><div role="group" aria-label="Time window" id="win"><button class="chip" data-w="lastHour">1 h</button> <button class="chip" data-w="last24h">24 h</button> <button class="chip" data-w="last7d">7 days</button></div></div>
-<div class="stats" id="stats"><p class="empty">Loading…</p></div>
-<div id="recent"></div>
+<div class="top"><h2 data-title>MeshCore YYC</h2>
+<div class="bar" role="group" aria-label="View" id="views" style="margin:0"><button class="chip" data-v="overview">Overview</button> <button class="chip" data-v="observers">Observers</button> <button class="chip" data-v="routes">Routes</button></div></div>
+<div id="body"><p class="empty">Loading…</p></div>
 <div class="foot" id="foot"></div></div>
 <script src="w.js"></script>
 <script>
 {
-const { Q, esc, fmt, ago, since, start, foot } = MW;
-// options: window=1h|24h|7d   recent=0 hides the recently heard list
+const { Q, HUB, esc, fmt, ago, since, start, tell } = MW;
+// options: view=overview|observers|routes   window=1h|24h|7d (overview)   recent=0 hides the recently heard list
 const WMAP = { '1h': 'lastHour', '24h': 'last24h', '7d': 'last7d' };
 let w = WMAP[Q.get('window')] || 'last24h';
+let view = ['observers', 'routes'].includes(Q.get('view')) ? Q.get('view') : 'overview';
 const showRecent = Q.get('recent') !== '0';
 const RC = { repeater: 'var(--mc)', companion: 'var(--mt)', room: 'var(--warn)' };
-let D = null;
-function render(d) {
-  D = d;
-  document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === w));
-  const c = d[w], box = (n, l, col) => `<div class="card"><div class="big" style="color:${col || 'inherit'}">${fmt(n)}</div><div class="lbl">${l}</div></div>`;
-  document.getElementById('stats').innerHTML = box(c.repeater, 'repeaters', RC.repeater) + box(c.companion, 'companions', RC.companion) + box(c.room, 'rooms', RC.room)
-    + box(d.observers24h, 'observers (24 h)') + (d.stats ? box(d.stats.totalPackets, 'packets (24 h)') : '');
-  document.getElementById('recent').innerHTML = showRecent ? `<ul aria-label="Recently heard">${d.recent.slice(0, 8).map(n => `<li><span class="dot" style="background:${RC[n.role] || 'var(--mute)'}" title="${esc(n.role)}"></span><span class="nm" title="${esc(n.name)}">${esc(n.name)}</span><span class="lbl">${ago(since(n.lastSeen))}</span></li>`).join('')}</ul>` : '';
-  foot(document.getElementById('foot'), d.updated, '', 'via YYC Krabs Lagoon · hub.meshmonitoring.com');
+let K = null, L = null;     // K: Krabs Lagoon snapshot feed, L: live.meshcore.ca feed
+const box = (n, l, col) => `<div class="card"><div class="big" style="color:${col || 'inherit'}">${fmt(n)}</div><div class="lbl">${l}</div></div>`;
+function render() {
+  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view));
+  const body = document.getElementById('body'), foot = document.getElementById('foot');
+  if (view === 'overview') {
+    if (!K) { body.innerHTML = '<p class="empty">Loading…</p>'; return; }
+    const c = K[w];
+    body.innerHTML = `<div class="bar" role="group" aria-label="Time window" id="win">${[['lastHour', '1 h'], ['last24h', '24 h'], ['last7d', '7 days']].map(([k, l]) => `<button class="chip" data-w="${k}" aria-pressed="${k === w}">${l}</button>`).join(' ')}</div>
+      <div class="stats">${box(c.repeater, 'repeaters', RC.repeater)}${box(c.companion, 'companions', RC.companion)}${box(c.room, 'rooms', RC.room)}${box(L ? L.observersOnline + ' / ' + L.observers.length : K.observers24h, L ? 'observers online' : 'observers (24 h)')}${L ? box(L.uniquePackets24h, 'unique packets (24 h)') : K.stats ? box(K.stats.totalPackets, 'packets (24 h)') : ''}</div>
+      ${showRecent ? `<h3 class="sec">Recently heard</h3><ul class="grid">${K.recent.slice(0, 8).map(n => `<li><span class="dot" style="background:${RC[n.role] || 'var(--mute)'}" title="${esc(n.role)}"></span><span class="nm" title="${esc(n.name)}">${esc(n.name)}</span><span class="lbl">${ago(since(n.lastSeen))}</span></li>`).join('')}</ul>` : ''}`;
+    foot.innerHTML = `Updated ${ago(since(K.updated))} ago · <a href="${HUB}/" target="_blank" rel="noopener">via YYC Krabs Lagoon and live.meshcore.ca · hub.meshmonitoring.com</a>`;
+  } else if (!L) {
+    body.innerHTML = '<p class="empty">Loading…</p>';
+  } else if (view === 'observers') {
+    const mx = Math.max(1, ...L.observers.map(o => o.obs24h));
+    body.innerHTML = `<p class="sub" style="margin:0 0 10px"><b style="color:var(--ink)">${L.observersOnline}</b> of ${L.observers.length} YYC observers online · bars show packets each one observed in the last 24 h</p>
+      <ul class="rows">${L.observers.map(o => `<li><span class="nm"><span class="dot" style="background:${o.online ? 'var(--mt)' : 'var(--mute)'};margin-right:7px" title="${o.online ? 'online' : 'offline'}"></span>${esc(o.name)}</span><span class="lbl num">${fmt(o.obs24h)}</span><span class="meter"><i style="width:${(100 * o.obs24h / mx).toFixed(1)}%"></i></span></li>`).join('')}</ul>`;
+    foot.innerHTML = `Updated ${ago(since(L.updated))} ago · <a href="https://live.meshcore.ca/?tab=Observers&iata=YYC" target="_blank" rel="noopener">observers on live.meshcore.ca</a>`;
+  } else {
+    const mr = Math.max(1, ...L.repeaters.map(r => r.count));
+    body.innerHTML = `<h3 class="sec" style="margin-top:0">Most used paths</h3><ul class="rows">${L.paths.map(p => `<li><span class="path">${p.hops.map(esc).join('<span class="ar" aria-label="then">→</span>')}</span><span class="lbl num" title="${p.count.toLocaleString()} times">${fmt(p.count)}×</span><span class="lbl" style="grid-column:1/3">${p.hops.length - 1} hop${p.hops.length === 2 ? '' : 's'}${p.last ? ' · last ' + ago(since(p.last)) + ' ago' : ''}</span></li>`).join('')}</ul>
+      <h3 class="sec">Repeaters carrying the most routed traffic</h3><ul class="rows">${L.repeaters.map(r => `<li><span class="nm">${esc(r.name)}</span><span class="lbl num">${fmt(r.count)}</span><span class="meter"><i style="width:${(100 * r.count / mr).toFixed(1)}%"></i></span></li>`).join('')}</ul>`;
+    foot.innerHTML = `Updated ${ago(since(L.updated))} ago · <a href="https://meshdash.meshmonitoring.com/#mc-routes" target="_blank" rel="noopener">routes on MeshDash</a>`;
+  }
+  tell();
 }
-const h = start('meshcore', 'meshcore.json', render, 120000);
-document.getElementById('win').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { w = b.dataset.w; h.rerender(); } });
+start('meshcore', 'meshcore.json', d => { K = d; render(); }, 120000);
+async function loadLive() { try { const r = await fetch(`${HUB}/stats/meshcorelive.json?${Date.now()}`, { cache: 'no-store' }); if (r.ok) { L = await r.json(); render(); } } catch (e) {} }
+loadLive(); setInterval(loadLive, 300000);
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-v]'); if (v) { view = v.dataset.v; render(); }
+  const b = e.target.closest('[data-w]'); if (b) { w = b.dataset.w; render(); }
+});
 }
 </script></body></html>

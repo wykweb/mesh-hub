@@ -19,17 +19,20 @@ li{background:var(--card);border:1px solid var(--line);border-radius:12px;paddin
 <script>
 {
 const { Q, esc, fmt, ago, since, start, foot } = MW;
-// options: net=YYC|Canadaverse|USA Mesh  n=10 (3-15)
-const COL = { YYC: 'var(--acc)', Canadaverse: 'var(--mc)', 'USA Mesh': 'var(--mt)' };
+// options: net=YYC|Canadaverse|USA Mesh|MeshCore  n=10 (3-15)
+const COL = { YYC: 'var(--acc)', Canadaverse: 'var(--mc)', 'USA Mesh': 'var(--mt)', MeshCore: '#9b6be6' };
+const MC = Q.get('net') === 'MeshCore';
+if (MC && document.getElementById('sub')) document.getElementById('sub').textContent = 'Most-heard MeshCore YYC nodes in the last 24 hours, counted in observations';
 const net = COL[Q.get('net')] ? Q.get('net') : 'YYC';
 const n = Math.min(15, Math.max(3, +Q.get('n') || 10));
-const p = document.getElementById('net'); p.textContent = net; p.style.setProperty('--c', COL[net]);
+const p = document.getElementById('net'); p.textContent = MC ? 'MeshCore YYC' : net; p.style.setProperty('--c', COL[net]);
 start('talkers', 'glance.json', d => {
-  const g = d.nets[net], top = g.topTalkers24h.slice(0, n), mx = Math.max(1, ...top.map(t => t.count));
-  if (d.historyHours < 24) document.getElementById('sub') && (document.getElementById('sub').textContent = `Most packets sent in the last ${Math.max(1, d.historyHours)} h, building up to 24 h (map reports not counted)`);
-  document.getElementById('list').innerHTML = top.length ? top.map((t, i) => `<li><span class="rk">${i + 1}</span><span class="nm" title="${esc(t.name)}">${esc(t.name)}${t.short && t.short !== t.name ? ` <span class="lbl">${esc(t.short)}</span>` : ''}</span><span class="ct num" title="${t.count.toLocaleString()} packets">${fmt(t.count)}</span><span class="bar"><i style="width:${(100 * t.count / mx).toFixed(1)}%;background:${COL[net]}"></i></span></li>`).join('')
+  const g = d.nets[net]; if (!g) return;
+  const top = g.topTalkers24h.slice(0, n), mx = Math.max(1, ...top.map(t => t.count));
+  if (!MC && d.historyHours < 24) document.getElementById('sub') && (document.getElementById('sub').textContent = `Most packets sent in the last ${Math.max(1, d.historyHours)} h, building up to 24 h (map reports not counted)`);
+  document.getElementById('list').innerHTML = top.length ? top.map((t, i) => `<li><span class="rk">${i + 1}</span><span class="nm" title="${esc(t.name)}">${esc(t.name)}${t.short && t.short !== t.name ? ` <span class="lbl">${esc(t.short)}</span>` : ''}${t.role ? ` <span class="lbl">${esc(t.role.replace('_server', ''))}</span>` : ''}</span><span class="ct num" title="${t.count.toLocaleString()} ${MC ? 'observations' : 'packets'}">${fmt(t.count)}</span><span class="bar"><i style="width:${(100 * t.count / mx).toFixed(1)}%;background:${COL[net]}"></i></span></li>`).join('')
     : '<li class="empty">No packets counted yet. The list fills in over the next few minutes.</li>';
-  foot(document.getElementById('foot'), d.updated, '', 'via MeshDash · hub.meshmonitoring.com');
+  foot(document.getElementById('foot'), d.updated, '', MC ? 'via live.meshcore.ca · hub.meshmonitoring.com' : 'via MeshDash · hub.meshmonitoring.com');
 }, 120000);
 }
 </script></body></html>
