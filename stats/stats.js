@@ -530,7 +530,7 @@ async function pt35Monitor() {
   try {
     const rows = (await get(`${base}/api/unified/messages?limit=300`, { timeout: 25000 })).body;
     for (const m of Array.isArray(rows) ? rows : []) {
-      if (m.toNodeNum !== 4294967295 || !m.text || (m.emoji && m.replyId)) continue;   // DMs and reactions
+      if (!isChannelMsg(m) || !m.text || (m.emoji && m.replyId)) continue;             // DMs and reactions
       const key = m.dedupKey || String(m.packetId);
       st.msgs.set(key, { t: Math.round((m.timestamp || m.createdAt) / 1000), from: m.fromNodeLongName || m.fromNodeId || '?', short: m.fromNodeShortName || '',
         ch: m.channelName || String(m.channel ?? ''), text: String(m.text).slice(0, 500), gws: new Set((m.receptions || []).map(r => r.sourceName || r.sourceId)), reply: !!m.replyId });
@@ -545,6 +545,8 @@ async function pt35Monitor() {
 }
 
 /* ---------------- YYC MeshMonitor: unified messages from all its sources ---------------- */
+// a channel message: Meshtastic broadcast (to !ffffffff) or a MeshCore channel post (to 0, from "channel-N")
+const isChannelMsg = m => m.toNodeNum === 4294967295 || (m.toNodeNum === 0 && /^channel-/.test(String(m.fromNodeId || '')));
 // Its public (no sign-in) API: /api/unified/messages merges every source's channel messages, with which
 // sources heard each one; /api/unified/channels lists every channel and how many sources carry it.
 // Each minute: the latest 100 messages overall, plus 2 channels in rotation (their 20 newest), so every
@@ -552,10 +554,11 @@ async function pt35Monitor() {
 const UNI_BASE = 'https://yycmeshview.meshmonitoring.com';
 const uni = loadState('unified.json', { msgs: {}, chans: [], rot: 0, chansAt: 0 });   // msgs: dedupKey -> message
 uni.chans = uni.chans || []; uni.rot = uni.rot || 0;
+if (uni.v !== 2) { uni.v = 2; uni.done = {}; }   // MeshCore channels were skipped before: sweep again
 let uniOk = 0, uniSources = null;
 function uniAdd(rows) {
   for (const m of Array.isArray(rows) ? rows : []) {
-    if (m.toNodeNum !== 4294967295 || !m.text || (m.emoji && m.replyId)) continue;      // DMs and reactions
+    if (!isChannelMsg(m) || !m.text || (m.emoji && m.replyId)) continue;                // DMs and reactions
     const key = m.dedupKey || String(m.packetId);
     const srcs = [...new Set((m.receptions || []).map(r => r.sourceName).filter(Boolean))];
     const old = uni.msgs[key];
