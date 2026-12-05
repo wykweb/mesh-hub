@@ -52,7 +52,7 @@ nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
 
 <section class="band" id="w-brokers"><div class="wrap">
 <h2>MQTT broker health</h2><p class="sub">Messages per minute, connection status and connect time for the YYC (Custom MQTT), Canadaverse and main Meshtastic brokers, and optionally the Mesh RF Gateway's broker, with a 6, 24 or 48-hour graph.</p>
-<div class="w"><div class="prev"><iframe id="pb" title="Preview: MQTT broker health" style="height:470px"></iframe></div>
+<div class="w"><div class="prev"><iframe id="pb" title="Preview: MQTT broker health" style="height:760px"></iframe></div>
 <div class="opts" data-w="brokers">
 <div class="opt"><b>Brokers</b><label><input type="checkbox" name="br" value="yyc" checked> YYC</label><label><input type="checkbox" name="br" value="cv" checked> Canadaverse</label><label><input type="checkbox" name="br" value="us" checked> Main (US)</label><label><input type="checkbox" name="br" value="rf" checked> Mesh RF Gateway</label></div>
 <div class="opt"><b>Start range</b><label><input type="radio" name="range" value="6"> 6 h</label><label><input type="radio" name="range" value="24" checked> 24 h</label><label><input type="radio" name="range" value="48"> 48 h</label></div>
@@ -160,7 +160,8 @@ function build(){
   if(val(b,'range')!=='24')q.set('range',val(b,'range'));
   if(val(b,'theme'))q.set('theme','light');if(val(b,'bg'))q.set('bg','none');if(val(b,'title'))q.set('title','0');
   const ub=H+'brokers.html'+(q.toString()?'?'+q:'');
-  $('#cb').textContent=`<iframe src="${ub}"\n  style="width:100%;height:470px;border:0" loading="lazy"\n  title="MQTT broker health"></iframe>`;
+  const bh=br.length>=4||!br.length?760:br.length===1?400:470;
+  $('#cb').textContent=`<iframe src="${ub}"\n  style="width:100%;height:${bh}px;border:0" loading="lazy"\n  title="MQTT broker health"></iframe>`;
   if($('#pb').src!==ub)$('#pb').src=ub;
   const m=$('[data-w=map]'),r=new URLSearchParams(),h=Math.min(900,Math.max(300,+m.querySelector('[name=height]').value||520));
   if(h!==520)r.set('height',h);if(val(m,'mtheme'))r.set('theme','light');if(val(m,'mbg'))r.set('bg','none');if(val(m,'key'))r.set('key','0');if(val(m,'labels'))r.set('labels',val(m,'labels'));
