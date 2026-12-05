@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>MeshMonitoring.com Lagoon Chat Room</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.wrap{max-width:none}
+.room{position:relative;width:100%;aspect-ratio:13/8;min-height:var(--minh,520px);border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0b1517;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.room iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.info{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:12px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.info .name{display:flex;align-items:center;gap:10px;min-width:220px;flex:1 1 280px}
+.info .name b{font:700 19px/1.15 "Barlow Semi Condensed",sans-serif}
+.info .name span{display:block;font-size:13px;color:var(--mute)}
+.info .live{width:9px;height:9px;border-radius:50%;background:#2ecc71;box-shadow:0 0 0 0 rgba(46,204,113,.6);animation:p 2.2s infinite;flex:none}
+@keyframes p{70%{box-shadow:0 0 0 7px rgba(46,204,113,0)}100%{box-shadow:0 0 0 0 rgba(46,204,113,0)}}
+.nets{display:flex;flex-wrap:wrap;gap:8px}
+.nets div{background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:10px;padding:5px 10px;min-width:92px}
+.nets b{display:block;font:700 19px/1.05 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.nets span{font-size:11.5px;color:var(--mute)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.links a{font-size:13.5px;font-weight:600;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--bg)}
+.links a:hover{border-color:var(--acc)}
+.links a.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.note{font-size:12px;color:var(--mute);margin-top:7px}
+</style></head><body><div class="wrap">
+<div class="room"><iframe src="https://lagoonchat.meshmonitoring.com/" title="MeshMonitoring.com Lagoon Chat Room" allow="fullscreen" loading="lazy"></iframe></div>
+<div class="info" id="info">
+  <div class="name"><i class="live" aria-hidden="true"></i><div><b>MeshMonitoring.com Lagoon Chat Room</b><span>Live mesh chat from YYC, Canadaverse and USA Meshtastic and MeshCore, read-only. Pick a network or channel at the bottom of the room; switch to Readable for a plain view.</span></div></div>
+  <div class="nets" id="nets" aria-label="Chat in the last 24 hours"></div>
+  <div class="links"><a class="pri" href="https://lagoonchat.meshmonitoring.com/" target="_blank" rel="noopener">Open full screen</a><a href="https://hub.meshmonitoring.com/" target="_blank" rel="noopener">Mesh Monitoring Hub</a></div>
+</div>
+<p class="note" id="note"></p>
+</div>
+<script src="w.js"></script>
+<script>
+{
+// options: info=0 hides the strip under the room   minh=600 (smallest room height in px, 400-1200)
+const { Q, fmt, ago, since, start } = MW;
+if (Q.get('info') === '0') { document.getElementById('info').remove(); document.getElementById('note').remove(); }
+const mh = +Q.get('minh'); if (mh >= 400 && mh <= 1200) document.documentElement.style.setProperty('--minh', mh + 'px');
+const NETS = [['YYC', 'YYC', 'var(--acc)'], ['Canadaverse', 'Canadaverse', 'var(--mc)'], ['USA Mesh', 'USA', 'var(--mt)'], ['MeshCore', 'MeshCore', '#9b6be6']];
+start('lagoon', 'glance.json', d => {
+  const box = document.getElementById('nets'); if (!box) return;
+  const N = d.nets || {};
+  box.innerHTML = NETS.map(([k, l, c]) => `<div style="--c:${c}"><b>${N[k] && N[k].chat24h != null ? fmt(N[k].chat24h) : '—'}</b><span>${l} chat · 24 h</span></div>`).join('');
+  const n = document.getElementById('note'); if (n) n.textContent = `Chat counts updated ${ago(since(d.updated))} ago.`;
+}, 120000);
+}
+</script></body></html>
