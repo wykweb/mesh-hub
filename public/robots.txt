@@ -1,0 +1,5 @@
+# Mesh Monitoring Hub - search engines and AI agents are welcome.
+User-agent: *
+Allow: /
+
+Sitemap: https://hub.meshmonitoring.com/sitemap.xml
