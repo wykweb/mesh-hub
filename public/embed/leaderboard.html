@@ -68,6 +68,7 @@ function render(d) {
   const body = document.getElementById('body');
   const cards = list.map(k => card(k, d)).join('');
   if (!d.keyed) body.innerHTML = `<div class="note">The YYC leaderboard will appear here once the hub is connected to MeshMapper. Until then, see it on <a href="https://yyc.meshmapper.net/leaderboard.php" target="_blank" rel="noopener">yyc.meshmapper.net</a>.</div>`;
+  else if (!cards && d.error === 'region_not_allowed') body.innerHTML = `<div class="note">The hub's MeshMapper key can't read the YYC leaderboard yet. Until it can, see it on <a href="https://yyc.meshmapper.net/leaderboard.php" target="_blank" rel="noopener">yyc.meshmapper.net</a>.</div>`;
   else body.innerHTML = cards ? `<div class="cards">${cards}</div>` : `<p class="empty">MeshMapper hasn't sent these yet; they will show within the hour.</p>`;
   const g = d.boards && d.boards.generated;
   document.getElementById('foot').innerHTML = `${g ? 'Boards rebuilt ' + ago(since(g)) + ' ago · ' : ''}<a href="https://yyc.meshmapper.net/leaderboard.php" target="_blank" rel="noopener">MeshMapper YYC leaderboard</a>`;

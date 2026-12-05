@@ -365,6 +365,7 @@ function mmGet(url) {
 const mmRow = r => ({ rank: r.rank, user: r.user, points: r.points, account: !!r.account });
 async function meshmapper() {
   const now = sec(Date.now()), due = (k, s) => !mm.t[k] || now - mm.t[k] >= s;
+  const kid = MMKEY.slice(-4); if (mm.kid !== kid) { mm.kid = kid; mm.t = {}; mm.err = null; }   // a new key is tried straight away
   if (MMKEY) {
     if (due('boards', 3600)) try {
       const j = await mmGet(`https://meshmapper.net/get_leaderboard.php?region=${MMREGION}`);
@@ -373,12 +374,13 @@ async function meshmapper() {
         explorers: (b.explorers || []).map(mmRow), pioneers: (b.pioneers || []).map(mmRow), airtime_savers: (b.airtime_savers || []).map(mmRow),
         repeater_admins: (b.repeater_admins || []).map(mmRow) };
       mm.t.boards = now; mm.err = null;
-    } catch (e) { mm.err = 'leaderboard ' + (e.status || e.message); mm.t.boards = now - 3600 + Math.max(600, e.retry || 0); log('meshmapper leaderboard', e.message); }
+    } catch (e) { mm.err = e.status === 403 && /region_not_allowed/.test(e.message) ? 'region_not_allowed' : 'leaderboard ' + (e.status || e.message);
+      mm.t.boards = now - 3600 + (e.status === 401 || e.status === 403 ? 6 * 3600 : Math.max(600, e.retry || 0)); log('meshmapper leaderboard', e.message); }
     if (due('observers', 1800)) try {
       const j = await mmGet(`https://meshmapper.net/get_observers.php?region=${MMREGION}`);
       mm.observers = { generated: j.generated_at, list: (j.observers || []).map(o => ({ name: o.name || (o.pubkey || '').slice(0, 6), status: o.status, mqtt: o.mqtt_status, last: o.last_status, firmware: o.firmware })) };
       mm.t.observers = now;
-    } catch (e) { mm.t.observers = now - 1800 + Math.max(600, e.retry || 0); log('meshmapper observers', e.message); }
+    } catch (e) { mm.t.observers = now - 1800 + (e.status === 401 || e.status === 403 ? 6 * 3600 : Math.max(600, e.retry || 0)); log('meshmapper observers', e.message); }
     if (due('repeaters', 6 * 3600)) try {
       const j = await mmGet(`https://${MMREGION.toLowerCase()}.meshmapper.net/get_repeaters.php`);
       const list = (Array.isArray(j) ? j : j.repeaters || []).map(r => {
