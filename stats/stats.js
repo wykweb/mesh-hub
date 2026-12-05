@@ -568,7 +568,7 @@ async function meshrf() {
 
 /* ---------------- server and schedule ---------------- */
 http.createServer((req, res) => {
-  const m = req.url.split('?')[0].match(/^\/stats\/([a-z]+)\.json$/);
+  const m = req.url.split('?')[0].match(/^\/stats\/([a-z0-9]+)\.json$/);
   if (m && feeds[m[1]]) {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
     return res.end(feeds[m[1]]);
