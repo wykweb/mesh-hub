@@ -545,41 +545,62 @@ async function pt35Monitor() {
 }
 
 /* ---------------- YYC MeshMonitor: unified messages from all its sources ---------------- */
-// Its public (no sign-in) /api/unified/messages: every source's channel messages merged, with which
-// sources heard each one. Latest 100 each minute (the call is heavy); channel messages only.
+// Its public (no sign-in) API: /api/unified/messages merges every source's channel messages, with which
+// sources heard each one; /api/unified/channels lists every channel and how many sources carry it.
+// Each minute: the latest 100 messages overall, plus 2 channels in rotation (their 20 newest), so every
+// channel in the menu has messages (a full sweep takes about half an hour). Channel list every 10 minutes.
 const UNI_BASE = 'https://yycmeshview.meshmonitoring.com';
-const uni = loadState('unified.json', { msgs: {} });   // dedupKey -> message
+const uni = loadState('unified.json', { msgs: {}, chans: [], rot: 0, chansAt: 0 });   // msgs: dedupKey -> message
+uni.chans = uni.chans || []; uni.rot = uni.rot || 0;
 let uniOk = 0, uniSources = null;
+function uniAdd(rows) {
+  for (const m of Array.isArray(rows) ? rows : []) {
+    if (m.toNodeNum !== 4294967295 || !m.text || (m.emoji && m.replyId)) continue;      // DMs and reactions
+    const key = m.dedupKey || String(m.packetId);
+    const srcs = [...new Set((m.receptions || []).map(r => r.sourceName).filter(Boolean))];
+    const old = uni.msgs[key];
+    uni.msgs[key] = { t: Math.round((m.timestamp || m.createdAt) / 1000), from: m.fromNodeLongName || m.fromNodeId || '?', short: m.fromNodeShortName || '',
+      chan: m.channelName || String(m.channel ?? ''), text: String(m.text).slice(0, 500), src: old ? [...new Set([...old.src, ...srcs])] : srcs, reply: m.replyId ? 1 : undefined };
+  }
+}
 async function unified() {
   const now = sec(Date.now());
+  const q = (path, t) => get(`${UNI_BASE}${path}`, { timeout: t || 40000 }).then(r => r.body);
+  try { uniAdd(await q('/api/unified/messages?limit=100')); uniOk = now; } catch (e) { log('unified', e.message); }
   try {
-    const rows = (await get(`${UNI_BASE}/api/unified/messages?limit=100`, { timeout: 40000 })).body;
-    for (const m of Array.isArray(rows) ? rows : []) {
-      if (m.toNodeNum !== 4294967295 || !m.text || (m.emoji && m.replyId)) continue;      // DMs and reactions
-      const key = m.dedupKey || String(m.packetId);
-      const srcs = [...new Set((m.receptions || []).map(r => r.sourceName).filter(Boolean))];
-      const old = uni.msgs[key];
-      uni.msgs[key] = { t: Math.round((m.timestamp || m.createdAt) / 1000), from: m.fromNodeLongName || m.fromNodeId || '?', short: m.fromNodeShortName || '',
-        chan: m.channelName || String(m.channel ?? ''), text: String(m.text).slice(0, 500), src: old ? [...new Set([...old.src, ...srcs])] : srcs, reply: m.replyId ? 1 : undefined };
+    if (!uni.chans.length || now - uni.chansAt > 600) {
+      const c = await q('/api/unified/channels', 20000);
+      uni.chans = (c || []).map(x => [x.name, (x.sources || []).length]); uni.chansAt = now;
     }
-    const keys = Object.keys(uni.msgs).sort((x, y) => uni.msgs[x].t - uni.msgs[y].t);
-    for (const k of keys) if (now - uni.msgs[k].t > 7 * 86400) delete uni.msgs[k];
-    const left = Object.keys(uni.msgs).sort((x, y) => uni.msgs[x].t - uni.msgs[y].t);
-    for (const k of left.slice(0, Math.max(0, left.length - 1500))) delete uni.msgs[k];
-    uniOk = now;
-    saveState('unified.json', uni);
-  } catch (e) { log('unified', e.message); }
+  } catch (e) { log('unified channels', e.message); }
+  for (let i = 0; i < 2 && uni.chans.length; i++) {                                     // channel rotation
+    const [name] = uni.chans[uni.rot % uni.chans.length]; uni.rot = (uni.rot + 1) % uni.chans.length;
+    try { uniAdd(await q(`/api/unified/messages?channel=${encodeURIComponent(name)}&limit=20`, 25000)); } catch (e) { log('unified channel', name, e.message); }
+  }
   try {
     if (!uniSources || now - uniSources.at > 600) {
-      const s = (await get(`${UNI_BASE}/api/sources`, { timeout: 20000 })).body;
-      uniSources = { at: now, enabled: (s || []).filter(x => x.enabled).length };
+      const s = (await q('/api/sources', 20000)) || [];
+      uniSources = { at: now, enabled: s.filter(x => x.enabled).length };
     }
   } catch (e) { /* keep the last count */ }
+  // keep: the last 7 days, and the 20 newest of every channel however old
+  const byChan = {};
+  for (const [k, m] of Object.entries(uni.msgs)) (byChan[m.chan] = byChan[m.chan] || []).push([k, m]);
+  for (const list of Object.values(byChan)) {
+    list.sort((x, y) => y[1].t - x[1].t);
+    list.forEach(([k, m], i) => { if (i >= 20 && now - m.t > 7 * 86400) delete uni.msgs[k]; });
+  }
+  saveState('unified.json', uni);
   const all = Object.values(uni.msgs).sort((x, y) => x.t - y.t), day = all.filter(m => now - m.t < 86400);
-  publish('unified', { updated: now, up: !!uniOk && now - uniOk < 300, url: UNI_BASE + '/unified/messages',
+  const channels = uni.chans.map(([name, n]) => [name, n]);
+  publish('unified', { updated: now, up: !!uniOk && now - uniOk < 300, url: UNI_BASE + '/unified/messages', channels,
     stats: { chat24h: day.length, senders24h: new Set(day.map(m => m.from)).size, channels24h: new Set(day.map(m => m.chan)).size,
       sources: uniSources ? uniSources.enabled : null, heardBy24h: new Set(day.flatMap(m => m.src)).size },
     messages: all.slice(-200) });
+  const per = {};
+  for (const m of all) (per[m.chan] = per[m.chan] || []).push(m);
+  for (const c of Object.keys(per)) per[c] = per[c].slice(-30);
+  publish('unifiedch', { updated: now, channels: per });                                  // loaded only when a channel is picked
 }
 
 /* ---------------- Mesh RF Gateway public history ---------------- */
