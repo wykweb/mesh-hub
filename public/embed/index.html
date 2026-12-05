@@ -54,7 +54,7 @@ nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
 <h2>MQTT broker health</h2><p class="sub">Messages per minute, connection status and connect time for the YYC (Custom MQTT), Canadaverse and main Meshtastic brokers, and optionally the Mesh RF Gateway's broker, with a 6, 24 or 48-hour graph.</p>
 <div class="w"><div class="prev"><iframe id="pb" title="Preview: MQTT broker health" style="height:470px"></iframe></div>
 <div class="opts" data-w="brokers">
-<div class="opt"><b>Brokers</b><label><input type="checkbox" name="br" value="yyc" checked> YYC</label><label><input type="checkbox" name="br" value="cv" checked> Canadaverse</label><label><input type="checkbox" name="br" value="us" checked> Main (US)</label><label><input type="checkbox" name="br" value="rf"> Mesh RF Gateway</label></div>
+<div class="opt"><b>Brokers</b><label><input type="checkbox" name="br" value="yyc" checked> YYC</label><label><input type="checkbox" name="br" value="cv" checked> Canadaverse</label><label><input type="checkbox" name="br" value="us" checked> Main (US)</label><label><input type="checkbox" name="br" value="rf" checked> Mesh RF Gateway</label></div>
 <div class="opt"><b>Start range</b><label><input type="radio" name="range" value="6"> 6 h</label><label><input type="radio" name="range" value="24" checked> 24 h</label><label><input type="radio" name="range" value="48"> 48 h</label></div>
 <div class="opt"><b>Look</b><label><input type="radio" name="theme" value="" checked> Dark</label><label><input type="radio" name="theme" value="light"> Light</label><label><input type="checkbox" name="bg" value="none"> Transparent</label><label><input type="checkbox" name="title" value="0"> Hide title</label></div>
 <pre id="cb"></pre><button class="copy" data-c="cb">Copy code</button></div></div>
@@ -156,7 +156,7 @@ const val=(box,n)=>{const e=box.querySelector(`[name=${n}]:checked`);return e?e.
 function build(){
   const b=$('[data-w=brokers]'),q=new URLSearchParams();
   const br=[...b.querySelectorAll('[name=br]:checked')].map(e=>e.value);
-  if(br.length&&br.join(',')!=='yyc,cv,us')q.set('brokers',br.join(','));
+  if(br.length&&br.join(',')!=='yyc,cv,us,rf')q.set('brokers',br.join(','));
   if(val(b,'range')!=='24')q.set('range',val(b,'range'));
   if(val(b,'theme'))q.set('theme','light');if(val(b,'bg'))q.set('bg','none');if(val(b,'title'))q.set('title','0');
   const ub=H+'brokers.html'+(q.toString()?'?'+q:'');
