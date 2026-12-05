@@ -70,7 +70,7 @@ function render(d) {
   const list = D.observers.filter(o => show === 'all' || (show === 'online') === o.online);
   document.getElementById('body').innerHTML = list.length ? `<ul class="obs">${list.map(o => `<li class="${o.online ? 'on' : 'off'}">
       <div class="hd"><span class="st${o.online ? ' on' : ''}" aria-hidden="true"></span><span class="nm" title="${esc(o.name)}">${esc(o.name)}</span><span class="state">${o.online ? 'Online' : 'Offline'}</span></div>
-      <div class="meta"><span title="${esc(o.type)}">${esc(kind(o.type))}</span><span><span class="n">${fmt(o.obs1h)}</span> last hour</span><span><span class="n">${fmt(o.obs24h)}</span> in 24 h</span></div>
+      <div class="meta"><span title="${esc(o.type)}">${esc(kind(o.type))}</span><span><span class="n">${fmt(o.obs1h)}</span> ${o.recentMin != null && o.recentMin < 55 ? 'in ' + Math.max(1, o.recentMin) + ' min' : 'last hour'}</span><span><span class="n">${fmt(o.obs24h)}</span> in 24 h</span></div>
       ${strip(o)}</li>`).join('')}</ul>` : `<p class="empty">No ${show} observers right now.</p>`;
   const have = hist && D.observers.some(o => o.hours && o.hours.filter(Boolean).length > 1);
   document.getElementById('key').innerHTML = hist ? `<span><i class="st on" style="animation:none"></i>online, sending packets to live.meshcore.ca</span><span><i class="st"></i>offline, disconnected or paused</span><span>Bars: the last 24 hours, one per hour, taller = more packets observed${have ? '' : ' (history is still filling in)'}</span>` : '';
