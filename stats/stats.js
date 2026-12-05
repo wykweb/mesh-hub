@@ -11,6 +11,7 @@
 //   /stats/meshrf.json    latest packets the Mesh RF Gateway put on air (its public history page)
 //   /stats/meshcorelive.json  MeshCore YYC observers, busiest paths and repeaters (live.meshcore.ca)
 //   /stats/meshmapper.json    MeshMapper YYC leaderboards, observers and best repeaters (needs MESHMAPPER_KEY on the server)
+//   /stats/malla.json         the four Malla sites (YYC, Canadaverse, World, USA): channel chat and stats
 //   /stats/meshobservers.json every YYC MeshCore observer: online or not, packets in 1 h / 24 h, 24 h hourly history
 const http = require('http'), net = require('net'), fs = require('fs');
 const DATA = '/data';
@@ -402,6 +403,64 @@ async function meshmapper() {
     observers: obs ? { generated: mm.observers.generated, online: obs.filter(o => o.status === 'online').length, stale: obs.filter(o => o.status === 'stale').length, total: obs.length, list: obs } : null });
 }
 
+/* ---------------- Malla (Meshtastic) sites: chat and stats ---------------- */
+// Malla's own /api/chat/messages and /api/stats, read here because Malla doesn't let other sites read them
+// from the browser. Channel messages only: direct messages are left out. One entry per message, with how
+// many gateways heard it.
+const MALLA = [
+  ['yyc', 'Malla YYC', 'https://malla-yyc.meshmonitoring.com'],
+  ['cv', 'Malla Canadaverse', 'https://canadaverse.meshmonitoring.com'],
+  ['world', 'Malla World', 'https://mshca.meshmonitoring.com'],
+  ['us', 'Malla USA', 'https://mshus.meshmonitoring.com']];
+const mallaState = {};   // id -> { last, msgs: Map(meshId -> msg), stats, ok, err }
+async function mallaChat() {
+  const now = sec(Date.now());
+  await Promise.all(MALLA.map(async ([id, , base]) => {
+    const st = mallaState[id] || (mallaState[id] = { last: 0, msgs: new Map(), stats: null });
+    try {
+      const j = (await get(`${base}/api/chat/messages?limit=500${st.last ? '&after_id=' + st.last : ''}`, { timeout: 25000 })).body;
+      const nodes = j.nodes || {};
+      for (const p of j.packets || []) {
+        st.last = Math.max(st.last, p.i);
+        if (p.em || (p.d != null && p.d !== 4294967295)) continue;           // reactions and direct messages
+        const key = p.m || ('i' + p.i);
+        const nm = nodes[String(p.f)] || {};
+        const m = st.msgs.get(key) || { t: Math.round(p.t), from: nm.name || (p.f ? '!' + (p.f >>> 0).toString(16).padStart(8, '0') : '?'), short: nm.short || '', ch: p.ch || '', text: String(p.tx || '').slice(0, 500), gws: new Set(), reply: !!p.ri };
+        if (p.gw) m.gws.add(p.gw);
+        st.msgs.set(key, m);
+      }
+      if (j.last_id && !st.last) st.last = j.last_id;
+      for (const [k, m] of st.msgs) if (now - m.t > 7 * 86400) st.msgs.delete(k);
+      while (st.msgs.size > 400) st.msgs.delete(st.msgs.keys().next().value);
+      st.ok = now; st.err = null;
+    } catch (e) { st.err = e.message.slice(0, 80); log('malla chat', id, e.message); }
+  }));
+  publishMalla();
+}
+async function mallaStats() {
+  await Promise.all(MALLA.map(async ([id, , base]) => {
+    const st = mallaState[id] || (mallaState[id] = { last: 0, msgs: new Map(), stats: null });
+    try {
+      const j = (await get(`${base}/api/stats`, { timeout: 30000 })).body;
+      st.stats = { active24h: j.active_nodes_24h, nodes: j.total_nodes, packets: j.total_packets, recent: j.recent_packets,
+        rssi: j.avg_rssi != null ? Math.round(j.avg_rssi * 10) / 10 : null, snr: j.avg_snr != null ? Math.round(j.avg_snr * 10) / 10 : null, at: sec(Date.now()) };
+    } catch (e) { log('malla stats', id, e.message); }
+  }));
+  publishMalla();
+}
+function publishMalla() {
+  const now = sec(Date.now());
+  const sites = {};
+  for (const [id, name, url] of MALLA) {
+    const st = mallaState[id] || {};
+    const msgs = st.msgs ? [...st.msgs.values()].sort((a, b) => a.t - b.t).slice(-150) : [];
+    sites[id] = { name, url, up: !!st.ok && now - st.ok < 300, stats: st.stats || null,
+      chat24h: msgs.filter(m => now - m.t < 86400).length,
+      messages: msgs.map(m => ({ t: m.t, from: m.from, short: m.short, chan: m.ch, text: m.text, heard: m.gws.size, reply: m.reply || undefined })) };
+  }
+  publish('malla', { updated: now, sites });
+}
+
 /* ---------------- Mesh RF Gateway public history ---------------- */
 // The history page lists times in the Pi's local time (Alberta, UTC-6 all year).
 const unesc = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -445,4 +504,6 @@ every(meshcoreChat, 120000, 'meshcoreChat');
 every(meshcoreStats, 300000, 'meshcoreStats');
 every(observers, 60000, 'observers');
 every(meshmapper, 300000, 'meshmapper');
+every(mallaChat, 60000, 'mallaChat');
+every(mallaStats, 300000, 'mallaStats');
 setInterval(readSites, 30 * 60000);

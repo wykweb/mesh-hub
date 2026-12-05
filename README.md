@@ -54,3 +54,5 @@ This repo is public. Keep logins, passwords, API keys, tokens and private broker
 - `embed/leaderboard.html` — MeshMapper YYC leaderboard cards. Feed: `/stats/meshmapper.json`, read with MeshMapper's
   documented APIs. The key lives only in the meshhub-stats project environment on the server (`MESHMAPPER_KEY`), never here.
   Leaderboard hourly, observers every 30 min, repeaters every 6 h (repeaters need an integration key).
+- `embed/malla.html` — the four Malla Meshtastic sites (YYC, Canadaverse, World, USA) with tabs: numbers and channel chat.
+  Feed: `/stats/malla.json`, read every minute from each Malla's `/api/chat/messages` (stats every 5 min). Direct messages are dropped.

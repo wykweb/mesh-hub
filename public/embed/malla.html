@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Malla Meshtastic chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="w.css">
+<style>
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.tabs .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--mute)}
+.tabs .dot.up{background:#2ecc71}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 10px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
+.stats b{display:block;font:700 22px/1.05 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--mute)}
+.list{display:flex;flex-direction:column;gap:8px;max-height:var(--max,none);overflow-y:auto}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--mute)}
+.meta b{color:var(--ink);font-size:14px}
+.meta .when{margin-left:auto}
+.txt{margin-top:3px;overflow-wrap:anywhere;white-space:pre-wrap}
+.open{font-size:13px;margin:0 0 10px}
+</style></head><body><div class="wrap">
+<div class="top"><h2 data-title id="ttl">Malla Meshtastic</h2></div>
+<div class="tabs" id="tabs" role="tablist" aria-label="Malla site"></div>
+<div class="stats" id="stats"></div>
+<div class="list" id="list"><p class="empty">Loading chat…</p></div>
+<div class="foot" id="foot"></div></div>
+<script src="w.js"></script>
+<script>
+{
+const { Q, esc, fmt, ago, since, clock, start, foot } = MW;
+// options: site=yyc|cv|world|us|all (which tab opens; default yyc)   tabs=0 locks the widget to that site
+//          view=both|chat|stats   chan=LongFast,MediumFast   n=15 (5-50)   max=400 (scroll height in px)
+const SITES = { yyc: ['YYC', 'var(--acc)'], cv: ['Canadaverse', 'var(--mc)'], world: ['World', '#9b6be6'], us: ['USA', 'var(--mt)'] };
+let site = Q.get('site') === 'all' || SITES[Q.get('site')] ? Q.get('site') : 'yyc';
+const tabs = Q.get('tabs') !== '0';
+const view = ['chat', 'stats'].includes(Q.get('view')) ? Q.get('view') : 'both';
+const norm = c => String(c).trim().toLowerCase().replace(/^#/, '');
+const chans = (Q.get('chan') || '').split(',').map(norm).filter(Boolean);
+const n = Math.min(50, Math.max(5, +Q.get('n') || 15));
+if (+Q.get('max') >= 150) document.documentElement.style.setProperty('--max', +Q.get('max') + 'px');
+if (view === 'stats') document.getElementById('list').remove();
+let D = null;
+function render(d) {
+  if (d) D = d; if (!D) return;
+  const S = D.sites || {};
+  document.getElementById('ttl').textContent = site === 'all' ? 'Malla Meshtastic chat' : `${S[site] ? S[site].name : 'Malla'} Meshtastic`;
+  document.getElementById('tabs').innerHTML = tabs ? [...Object.keys(SITES), 'all'].map(k => `<button class="chip" role="tab" data-s="${k}" aria-pressed="${k === site}" aria-selected="${k === site}">${k === 'all' ? 'All four' : `<i class="dot${S[k] && S[k].up ? ' up' : ''}" title="${S[k] && S[k].up ? 'Answering' : 'Not answering'}"></i>${SITES[k][0]}`}</button>`).join('') : '';
+  const ids = site === 'all' ? Object.keys(SITES) : [site];
+  // stats strip
+  const box = document.getElementById('stats');
+  if (view !== 'chat') {
+    let cells;
+    if (site === 'all') cells = ids.map(k => { const x = S[k] && S[k].stats; return [x ? x.active24h : null, `${SITES[k][0]} nodes active (24 h)`]; });
+    else { const x = S[site] && S[site].stats || {}; cells = [[x.active24h, 'nodes active (24 h)'], [x.nodes, 'nodes seen'], [x.packets, 'packets stored'], [S[site] ? S[site].chat24h : null, 'chat messages (24 h)'], [x.snr != null ? x.snr + ' dB' : null, 'average SNR'], [x.rssi != null ? x.rssi + ' dBm' : null, 'average RSSI']]; }
+    box.innerHTML = cells.map(([v, l]) => `<div><b>${v == null ? '—' : typeof v === 'number' ? fmt(v) : esc(v)}</b><span>${l}</span></div>`).join('');
+  } else box.innerHTML = '';
+  // chat
+  const list = document.getElementById('list');
+  if (list) {
+    let m = ids.flatMap(k => (S[k] ? S[k].messages : []).map(x => ({ ...x, site: k })))
+      .filter(x => !chans.length || chans.includes(norm(x.chan))).sort((a, b) => a.t - b.t).slice(-n).reverse();
+    const down = ids.filter(k => !(S[k] && S[k].up));
+    list.innerHTML = (m.length ? m.map(x => `<article class="msg"><div class="meta">${site === 'all' ? `<span class="pill" style="--c:${SITES[x.site][1]}">${SITES[x.site][0]}</span>` : ''}<span>#${esc(x.chan || 'channel')}</span><b>${esc(x.from)}</b>${x.short ? `<span>${esc(x.short)}</span>` : ''}${x.heard ? `<span title="Heard by ${x.heard} gateways">heard by ${x.heard}</span>` : ''}<time class="when" datetime="${new Date(x.t * 1000).toISOString()}" title="${clock(x.t)}">${ago(since(x.t))} ago</time></div><div class="txt">${esc(x.text)}</div></article>`).join('')
+      : `<p class="empty">${down.length === ids.length ? 'This Malla site isn’t answering right now.' : 'No channel messages yet.'}</p>`);
+  }
+  const links = ids.map(k => S[k] ? `<a href="${esc(S[k].url)}/chat" target="_blank" rel="noopener">${esc(S[k].name)}</a>` : '').filter(Boolean).join(' · ');
+  foot(document.getElementById('foot'), D.updated, null, '');
+  document.getElementById('foot').innerHTML = `Updated ${ago(since(D.updated))} ago · ${links}`;
+  MW.tell();
+}
+start('malla', 'malla.json', render, 60000);
+document.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { site = b.dataset.s; render(); } });
+}
+</script></body></html>
