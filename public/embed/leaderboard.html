@@ -59,6 +59,7 @@ function card(k, d) {
   } else {
     const box = d[src]; if (!box) return '';
     const rows = (box[key || k] || []).slice(0, n);
+    if (!rows.length && list.length > 1) return '';
     inner = rows.length ? `<ol>${rows.map((r, i) => `<li><span class="rk">${r.rank || i + 1}</span><span class="who" title="${esc(r.user || r.name)}">${esc(r.user || r.name || '—')}</span><span class="pts">${unit === 'km' ? (r.value).toFixed(1) : fmt(r.points ?? r.value)}<small>${unit}</small></span></li>`).join('')}</ol>`
       : '<p class="empty">No one has scored yet.</p>';
   }
