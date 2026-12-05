@@ -62,3 +62,4 @@ This repo is public. Keep logins, passwords, API keys, tokens and private broker
   Feed: `/stats/unified.json`, from its public `/api/unified/messages` (latest 100 each minute; keeps 7 days, up to 1,500).
 - `embed/carto.html` — the live YYC MeshCore Carto map (cartoyyc.meshmonitoring.com) in a hub frame; options turn on repeater coverage (scopes), its window and mode.
 - `embed/potato.html` — Potato Mesh YYC: overview (packets per hour, nodes, messages, telemetry by protocol), chat on every channel, recently heard nodes. Feed: `/stats/potato.json` from its public API (no node positions).
+- `embed/mme.html` — the MME Grafana Main Dashboard (all nodes) in a hub frame, via mmeview.meshmonitoring.com: a proxy on the server that opens it as the public read-only guest viewer (its setup stays on the server, not in this repo).
