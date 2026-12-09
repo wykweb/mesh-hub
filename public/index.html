@@ -201,11 +201,12 @@ const S=[
  {id:'camme',k:'Metrics (Grafana)',name:'Canadaverse Grafana Metrics',short:'Grafana CA',url:'https://camme.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'Canada',d:'Meshtastic metrics exporter with Grafana dashboards for Canadaverse. Visitors can sign in with user guest, password guest.'},
  {id:'usmme',k:'Metrics (Grafana)',name:'USA Grafana Metrics',short:'Grafana US',url:'https://usmme.meshmonitoring.com',g:'Malla and Grafana',net:['Meshtastic'],area:'USA',d:'Meshtastic metrics exporter with Grafana dashboards for the US. Visitors can sign in with user guest, password guest.'},
  {id:'yycvhf',k:'Live airband audio',name:'YYC VHF Airband',short:'YYC VHF',url:'https://yyc-vhf-airnav.meshmonitoring.com',g:'Radio SDR & Air Monitoring',net:['Radio SDR'],area:'YYC',d:'Live VHF airband scanner on 17 frequencies (Calgary International, Springbank and Edmonton Centre) showing which frequency is on air. Also feeds AirNav Radar.'},
+ {id:'kiwisdr',k:'Shortwave receiver',name:'Canadian Prairies Shortwave KiwiSDR',short:'KiwiSDR',url:'http://canadian-prairies-shortwave.ddns.net:8073/?f=3700/-300,-3300lsb&?abuf=0.25,0.25',g:'Radio SDR & Air Monitoring',net:['Radio SDR'],area:'Alberta',d:'KiwiSDR web receiver covering 0 to 30 MHz (longwave, AM, shortwave and ham bands) that anyone can tune in the browser. Opens on 3.700 MHz LSB in the 80 m ham band.'},
  {id:'albertamesh',k:'Guide site',name:'Alberta Mesh',short:'AlbertaMesh',url:'https://albertamesh.ca',g:'Community',net:['MeshCore'],area:'Alberta',d:'Community guide site for MeshCore in Alberta (also meshcorealberta.ca).'}
 ];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const host=u=>u.replace('https://','').split(/[/?]/)[0];
+const host=u=>u.replace(/^https?:\/\//,'').split(/[/?]/)[0];
 const col=n=>n.length>1?'url(#both)':n[0]==='Meshtastic'?'var(--mt)':n[0]==='Radio SDR'?'var(--sdr)':'var(--mc)';
 const sandboxed=/claude|anthropic|usercontent/.test(location.hostname);
 const status={};
@@ -274,7 +275,7 @@ function cards(){
 $('#cards').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openPrev(b.dataset.p)});
 
 /* embeds */
-const frame=s=>sandboxed?`<div class="ph"><div>Live previews show when this page is hosted on meshmonitoring.com or opened from the file.<br><br><a class="btn pri" style="display:inline-flex;padding:0 18px" href="${s.url}" target="_blank" rel="noopener">Open ${esc(s.name)}</a></div></div>`:`<iframe src="${s.frame||s.url}" title="${esc(s.name)}" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
+const frame=s=>/^http:/.test(s.frame||s.url)?`<div class="ph"><div>${esc(s.name)} is served over plain http, so browsers will not show it inside this https page.<br><br><a class="btn pri" style="display:inline-flex;padding:0 18px" href="${s.url}" target="_blank" rel="noopener">Open ${esc(s.name)}</a></div></div>`:sandboxed?`<div class="ph"><div>Live previews show when this page is hosted on meshmonitoring.com or opened from the file.<br><br><a class="btn pri" style="display:inline-flex;padding:0 18px" href="${s.url}" target="_blank" rel="noopener">Open ${esc(s.name)}</a></div></div>`:`<iframe src="${s.frame||s.url}" title="${esc(s.name)}" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
 const head=(s,x)=>`<header><span class="st" style="background:${s.net.length>1?'linear-gradient(90deg,var(--mt) 50%,var(--mc) 50%)':col(s.net)}"></span>${esc(s.name)}<a href="${s.url}" target="_blank" rel="noopener">Open in new tab</a>${x||''}</header>`;
 function openPrev(id){const s=S.find(x=>x.id===id);sel=id;draw();$('#ovpane').innerHTML=head(s,'<button id="cls" aria-label="Close preview">×</button>')+frame(s);$('#ov').classList.add('on');$('#cls').focus()}
 function closePrev(){$('#ov').classList.remove('on');$('#ovpane').innerHTML='';sel=null;draw()}
