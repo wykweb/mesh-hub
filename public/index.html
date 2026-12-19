@@ -78,7 +78,8 @@ nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
 .brk h2{font-size:32px}.brk .sub{color:var(--mute);margin:6px 0 0;max-width:70ch}
 .bhead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
 .bhead .cols{margin-left:auto}
-.bgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.bgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+@media(max-width:1499px){.bgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1199px){.bgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:699px){.bgrid{grid-template-columns:minmax(0,1fr)}}
 .bc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 12px;display:flex;flex-direction:column;gap:10px}
@@ -95,7 +96,7 @@ nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
 .bnote{font-size:14px;color:var(--mute);margin-top:12px}
 </style>
 <section class="band brk" id="brokers"><div class="wrap">
-  <div class="bhead"><div><h2>MQTT broker health</h2><p class="sub">The YYC custom broker, Canadaverse and the main Meshtastic broker as MeshDash sees them, plus the Mesh RF Gateway's broker. Messages per minute, connection status and how fast each broker answers, recorded every minute. <a href="/embed/">Embed this on your website</a></p></div>
+  <div class="bhead"><div><h2>MQTT broker health</h2><p class="sub">The YYC custom broker, Canadaverse and the main Meshtastic broker as MeshDash sees them, plus the Mesh RF Gateway's broker and the YYC broker's public access point (checked the way an outside node connects). Messages per minute, connection status and how fast each broker answers, recorded every minute. <a href="/embed/">Embed this on your website</a></p></div>
     <div class="cols" role="group" aria-label="Time range"><button class="chip" data-r="6">6 h</button><button class="chip" data-r="24">24 h</button><button class="chip" data-r="48">48 h</button></div></div>
   <div class="bgrid" id="bgrid"></div>
   <p class="bnote" id="bnote">Loading broker statistics…</p>
@@ -305,7 +306,7 @@ async function check(){
   }catch(e){$('#statusnote').textContent=sandboxed?'Status dots light up on hub.meshmonitoring.com.':'Site status is not available right now.'}
 }
 /* broker health */
-const B=[{k:'yyc',name:'YYC (Custom MQTT)',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'},{k:'rf',name:'Mesh RF Gateway (Custom MQTT)',i:10,c:'#9b6be6'}];
+const B=[{k:'yyc',name:'YYC (Custom MQTT)',i:1,c:'var(--acc)'},{k:'pub',name:'YYC (Public access)',i:13,c:'#e0a03a'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'},{k:'rf',name:'Mesh RF Gateway (Custom MQTT)',i:10,c:'#9b6be6'}];
 let BD=null,range=store.get('hubRange',24);
 const fmt=n=>n==null?'—':n>=10000?(n/1000).toFixed(1)+'k':String(n);
 const ago=s=>s==null?'—':s<60?s+' s':s<3600?Math.round(s/60)+' min':Math.round(s/3600)+' h';

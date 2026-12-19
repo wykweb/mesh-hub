@@ -1,7 +1,8 @@
 # Mesh Monitoring Hub stats collector - serves /stats/*.json on hub.meshmonitoring.com
 # Downloads stats/stats.js from this repo when it starts (restart the project to update it).
 # It asks the GitHub API first (always the latest commit) and falls back to raw.githubusercontent.com.
-# YYC_HOST, YYC_PORT, MESHMAPPER_KEY and RF_HOST/RF_PORT/RF_USER/RF_PASS (read-only MQTT login for the Mesh RF Gateway broker) are set in the project's environment on the server, not here.
+# YYC_HOST, YYC_PORT, MESHMAPPER_KEY, RF_HOST/RF_PORT/RF_USER/RF_PASS (read-only MQTT login for the Mesh RF Gateway broker)
+# and PUB_HOST/PUB_PORT/PUB_USER/PUB_PASS (login used through the YYC public front door) are set in the project's environment on the server, not here.
 name: meshhub-stats
 
 services:
@@ -18,6 +19,10 @@ services:
       - RF_PORT=${RF_PORT:-1883}
       - RF_USER=${RF_USER:-}
       - RF_PASS=${RF_PASS:-}
+      - PUB_HOST=${PUB_HOST:-}
+      - PUB_PORT=${PUB_PORT:-1883}
+      - PUB_USER=${PUB_USER:-}
+      - PUB_PASS=${PUB_PASS:-}
       - CV_HOST=mqtt.mt.gt
       - CV_PORT=1883
       - US_HOST=mqtt.meshtastic.org

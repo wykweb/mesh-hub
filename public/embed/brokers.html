@@ -37,7 +37,7 @@ function tell(){try{parent.postMessage({meshWidget:WID,height:document.documentE
 new ResizeObserver(tell).observe(document.body);
 
 if(Q.get('title')==='0')$('#ttl').remove();
-const ALL=[{k:'yyc',name:'YYC',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'},{k:'rf',name:'Mesh RF Gateway',i:10,c:'#9b6be6'}];
+const ALL=[{k:'yyc',name:'YYC',i:1,c:'var(--acc)'},{k:'cv',name:'Canadaverse',i:4,c:'var(--mc)'},{k:'us',name:'Meshtastic main (US)',i:7,c:'var(--mt)'},{k:'rf',name:'Mesh RF Gateway',i:10,c:'#9b6be6'},{k:'pub',name:'YYC (Public access)',i:13,c:'#e0a03a'}];
 const want=(Q.get('brokers')||'yyc,cv,us,rf').split(',');const B=ALL.filter(b=>want.includes(b.k));
 let BD=null,range=[6,24,48].includes(+Q.get('range'))?+Q.get('range'):24;
 const fmt=n=>n==null?'—':n>=10000?(n/1000).toFixed(1)+'k':String(n);
