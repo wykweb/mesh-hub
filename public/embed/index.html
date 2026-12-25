@@ -31,7 +31,9 @@ pre{margin:0;background:#0b1513;color:#cfe8de;border-radius:12px;padding:14px;ov
 .copy{height:42px;padding:0 18px;border:0;border-radius:10px;background:var(--band);color:#fff;font:600 15px Barlow,sans-serif;cursor:pointer;justify-self:start}
 .copy:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 ul{margin:8px 0 0;padding-left:20px;color:var(--mute)}li{margin:4px 0}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="/meshtail-banner.css?v=1">
+</head><body>
 <style>
 html{scroll-padding-top:70px}
 nav.top{position:sticky;top:0;z-index:60;background:#08221f;color:#eaf4f0;border-bottom:1px solid #1d3d37;padding:0 max(5vw,16px)}
@@ -48,6 +50,21 @@ nav.top .links a[aria-current]{background:#ff6a3d;color:#1d0c05;font-weight:600}
 nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
 @media(max-width:1440px){nav.top .in{flex-wrap:wrap;gap:2px;padding:8px 0 6px}nav.top .links{margin-left:-10px;width:calc(100% + 10px)}html{scroll-padding-top:110px}}
 </style>
+<aside class="mt-bar mt-hub" aria-label="Meshtail app"><div class="mt-bar__inner">
+<div class="mt-banner">
+  <a class="mt-banner__logo" href="https://meshtail.app/" target="_blank" rel="noopener">
+    <img src="/meshtail-logo.webp" alt="Meshtail" width="568" height="140">
+  </a>
+  <a class="mt-banner__text" href="https://meshtail.app/" target="_blank" rel="noopener">
+    <strong>Off-grid messaging for <em>MeshCore</em></strong>
+    <span>Chats, offline maps and repeater tools. Free, no account needed.</span>
+  </a>
+  <span class="mt-banner__actions">
+    <a class="mt-banner__button" href="https://apps.apple.com/app/meshtail/id6825027395" target="_blank" rel="noopener">iPhone &amp; iPad</a>
+    <a class="mt-banner__button" href="https://play.google.com/store/apps/details?id=com.meshtail.meshtail" target="_blank" rel="noopener">Android</a>
+  </span>
+</div>
+</div></aside>
 <nav class="top" aria-label="Main menu"><div class="in"><a class="brand" href="/"><img src="/assets/logo.webp" alt="">Mesh Monitoring Hub</a><div class="links"><a href="/#map">Signal map</a><a href="/#brokers">Brokers</a><a href="/#sites">All sites</a><a href="/#wall">Live wall</a><a href="/embed/" aria-current="page">Embed widgets</a><span class="sep" aria-hidden="true"></span><a class="ext" href="https://albertamesh.ca/" target="_blank" rel="noopener">Alberta Mesh ↗</a><a class="ext" href="https://potato.meshradionetworks.com/" target="_blank" rel="noopener">Mesh Radio Networks ↗</a><a class="ext" href="https://yyc.meshmapper.net/?preset=all&amp;m=std&amp;l=rep.rcov.nz&amp;cm=std&amp;lat=51.05656&amp;lon=-114.10454&amp;zoom=10.44" target="_blank" rel="noopener">MeshMapper ↗</a><a class="ext" href="https://meshmonitoring.com/" target="_blank" rel="noopener">meshmonitoring.com ↗</a><a class="ext" href="https://github.com/wykweb/mesh-hub" target="_blank" rel="noopener" aria-label="GitHub: source code for this hub">GitHub ↗</a></div></div></nav>
 <header class="band"><div class="wrap"><img src="/assets/logo.webp" alt="Mesh Monitoring logo"><div>
 <h1>Embed widgets</h1><p>Live Mesh Monitoring panels for any website: broker health, chat, network stats, site status, the signal map or a whole site. Pick the options, copy the code, paste it into the page. Every widget updates by itself.</p><p class="jump" id="jump"></p></div></div></header>
