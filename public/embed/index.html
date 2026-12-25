@@ -16,7 +16,7 @@ header h1{font-size:clamp(30px,4.5vw,46px)}header p{margin:8px 0 0;color:#b9d0c8
 .w{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;margin-top:18px}
 .w.full{grid-template-columns:minmax(0,1fr)}.w.full .opts{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}.w.full .opts pre,.w.full .opts .copy{grid-column:1/-1}
 @media(max-width:860px){.w{grid-template-columns:minmax(0,1fr)}}
-section+section{border-top:1px solid var(--line)}h2{font-size:30px}.sub{color:var(--mute);margin:6px 0 0;max-width:70ch}
+section+section{border-top:1px solid var(--line)}.tm-foot{border-top:1px solid var(--line);color:var(--mute);font-size:12.5px;line-height:1.5}.tm-foot p{margin:0;max-width:110ch}h2{font-size:30px}.sub{color:var(--mute);margin:6px 0 0;max-width:70ch}
 .prev{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;align-self:start}.prev iframe{width:100%;border:0;display:block}
 .opts{display:grid;gap:12px;align-content:start}
 .opt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.opt>b{width:100%;font-size:14px;color:var(--mute);font-weight:600}
@@ -70,7 +70,7 @@ nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
 <h1>Embed widgets</h1><p>Live Mesh Monitoring panels for any website: broker health, chat, network stats, site status, the signal map or a whole site. Pick the options, copy the code, paste it into the page. Every widget updates by itself.</p><p class="jump" id="jump"></p></div></div></header>
 
 <section class="band" id="w-brokers"><div class="wrap">
-<h2>MQTT broker health</h2><p class="sub">Messages per minute, connection status and connect time for the YYC (Custom MQTT), Canadaverse and main Meshtastic brokers and the Mesh RF Gateway's broker, with a 6, 24 or 48-hour graph.</p>
+<h2>MQTT broker health</h2><p class="sub">Messages per minute, connection status and connect time for the YYC (Custom MQTT), Canadaverse and main Meshtastic® brokers and the Mesh RF Gateway's broker, with a 6, 24 or 48-hour graph.</p>
 <div class="w"><div class="prev"><iframe id="pb" title="Preview: MQTT broker health" style="height:760px"></iframe></div>
 <div class="opts" data-w="brokers">
 <div class="opt"><b>Brokers</b><label><input type="checkbox" name="br" value="yyc" checked> YYC</label><label><input type="checkbox" name="br" value="cv" checked> Canadaverse</label><label><input type="checkbox" name="br" value="us" checked> Main (US)</label><label><input type="checkbox" name="br" value="rf" checked> Mesh RF Gateway</label></div>
@@ -106,6 +106,8 @@ nav.top a:focus-visible{outline:3px solid #ff6a3d;outline-offset:2px}
 <div style="display:grid;gap:12px;margin-top:16px"><pre id="cs"></pre><button class="copy" data-c="cs">Copy code</button></div>
 <ul><li>WordPress: use a Custom HTML block.</li><li>MkDocs (albertamesh.ca): paste the code straight into a Markdown page.</li><li>Only public labels are shown; no broker addresses or logins.</li></ul>
 </div></section>
+
+<footer class="band tm-foot"><div class="wrap"><p>AlbertaMesh.ca &amp; MeshMonitoring.com are not affiliated with Meshtastic®. Meshtastic® is a registered trademark of Meshtastic LLC. Meshtastic software components are released under various licenses, see GitHub for details. No warranty is provided - use at your own risk. AlbertaMesh.ca &amp; MeshMonitoring.com MIGHT MAKE reference to Meshtastic under the M-Powered community fair‑use guidelines.</p></div></footer>
 
 <script>
 {
