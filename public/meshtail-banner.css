@@ -1,0 +1,138 @@
+/* Meshtail banner, above the menu on the hub page. Same design as on albertamesh.ca. */
+.mt-bar.mt-hub .mt-bar__inner {
+  max-width: calc(1240px + 2 * max(5vw, 16px));
+  padding: 11px max(5vw, 16px);
+}
+
+.mt-hub {
+  --mt-rem: 20px;
+  flex: none;
+  text-align: left;
+}
+
+.mt-bar {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 90' preserveAspectRatio='none'%3E%3Cpath d='M0 90V62l90-26 70 22 110-40 95 38 80-20 120 34 105-46 90 30 85-24 110 38 95-34 85 26 65-14v58z' fill='%230d3440' opacity='.75'/%3E%3Cpath d='M0 90V76l140-18 120 16 150-26 130 28 160-20 140 20 130-24 120 20 110-14v32z' fill='%2305131c'/%3E%3C/svg%3E") center bottom / 100% 100% no-repeat,
+    linear-gradient(100deg, #061823 0%, #0a2b3a 55%, #11423f 100%);
+  border-bottom: 1px solid rgb(45 212 191 / 45%);
+  color: #fff;
+}
+
+.mt-bar__inner {
+  margin: 0 auto;
+  padding: calc(0.55 * var(--mt-rem, 1rem)) calc(0.8 * var(--mt-rem, 1rem));
+}
+
+.mt-banner {
+  display: flex;
+  align-items: center;
+  gap: calc(0.6 * var(--mt-rem, 1rem)) calc(1.2 * var(--mt-rem, 1rem));
+}
+
+.mt-bar .mt-banner a {
+  color: #fff;
+  text-decoration: none;
+}
+
+.mt-banner__logo {
+  flex: none;
+}
+
+.mt-banner__logo img {
+  display: block;
+  width: auto;
+  height: calc(1.9 * var(--mt-rem, 1rem));
+}
+
+.mt-banner__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: calc(1.2 * var(--mt-rem, 1rem));
+  border-left: 1px solid rgb(255 255 255 / 22%);
+  line-height: 1.35;
+}
+
+.mt-banner__text strong {
+  font-size: calc(0.82 * var(--mt-rem, 1rem));
+}
+
+.mt-banner__text em {
+  color: #5eead4;
+  font-style: normal;
+}
+
+.mt-banner__text span {
+  color: #c9dbe2;
+  font-size: calc(0.66 * var(--mt-rem, 1rem));
+}
+
+.mt-banner__actions {
+  display: flex;
+  flex: none;
+  gap: calc(0.4 * var(--mt-rem, 1rem));
+}
+
+.mt-bar .mt-banner .mt-banner__button {
+  display: flex;
+  align-items: center;
+  min-height: calc(1.7 * var(--mt-rem, 1rem));
+  padding: 0 calc(0.85 * var(--mt-rem, 1rem));
+  border-radius: calc(2 * var(--mt-rem, 1rem));
+  background: #2dd4bf;
+  color: #04201c;
+  font-size: calc(0.68 * var(--mt-rem, 1rem));
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mt-bar .mt-banner .mt-banner__button:hover {
+  background: #7ff0e0;
+}
+
+.mt-banner a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media screen and (max-width: 47.9375em) {
+  .mt-banner {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .mt-banner__logo {
+    order: 1;
+  }
+
+  .mt-banner__logo img {
+    height: calc(1.5 * var(--mt-rem, 1rem));
+  }
+
+  .mt-banner__actions {
+    order: 2;
+  }
+
+  .mt-banner__text {
+    order: 3;
+    flex-basis: 100%;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .mt-banner__text span {
+    display: none;
+  }
+
+  .mt-bar .mt-banner .mt-banner__button {
+    padding: 0 calc(0.65 * var(--mt-rem, 1rem));
+    font-size: calc(0.62 * var(--mt-rem, 1rem));
+  }
+}
+
+@media print {
+  .mt-bar {
+    display: none;
+  }
+}
