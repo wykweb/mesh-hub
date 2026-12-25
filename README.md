@@ -22,6 +22,7 @@ One page for every Mesh Monitoring site: a signal map of all the dashboards, map
 | `public/embed/meshrf.html` | Latest messages the Mesh RF Gateway put on air |
 | `public/embed/badge.html` | One-line broker status badge |
 | `public/embed/w.css`, `w.js` | Shared look and helpers for the widgets |
+| `public/embed/tm.js` | Adds the ® to the first visible "Meshtastic" in each widget (Meshtastic trademark guidelines) |
 | `stats/stats.js` | Collector behind `/stats/*.json`: brokers, chat, glance, status, meshcore, meshrf (runs as its own container) |
 | `deploy/stats-compose.yml` | How the VPS runs the collector (it downloads `stats/stats.js` from this repo when it starts) |
 | `deploy/docker-compose.yml` | How the VPS serves `public/` |
@@ -45,6 +46,11 @@ Two paths on the same hosts are served by other containers:
 Add an entry to the `S` list near the top of the script in `public/index.html` (id, kind, name, short label, URL, group, networks, area, description). Mirror the entry in the `S` list in `public/embed/map.html` so the embeddable map shows it too.
 
 ## Rules for this repo
+
+Meshtastic trademark guidelines: the hub page and the Embed widgets page carry the Meshtastic
+attribution statement word for word in their footers, and the first mention of Meshtastic on
+each page has the ®. Any new widget that mentions Meshtastic must load `tm.js`. Don't use
+the Meshtastic logo or meshtastic.org/e/# channel links.
 
 This repo is public. Keep logins, passwords, API keys, tokens and private broker or home addresses out of it. Those live only in the server's environment settings.
 

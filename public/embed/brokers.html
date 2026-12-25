@@ -77,4 +77,5 @@ document.querySelector('[role=group]').addEventListener('click',e=>{const b=e.ta
 async function load(){try{const r=await fetch('https://hub.meshmonitoring.com/stats/brokers.json',{cache:'no-store'});const j=await r.json();if(j&&j.points){BD=j;bview()}}catch(e){$('#foot').textContent='Broker statistics are not available right now.'}}
 load();setInterval(load,60000);bview();
 }
-</script></body></html>
+</script><script src="tm.js"></script>
+</body></html>

@@ -23,4 +23,5 @@ start('badge', 'brokers.json', d => {
   document.getElementById('b').title = `${B[k]}: ${n.status || 'unknown'}${n.connectMs != null ? ', answers in ' + n.connectMs + ' ms' : ''}`;
 }, 60000);
 }
-</script></body></html>
+</script><script src="tm.js"></script>
+</body></html>
