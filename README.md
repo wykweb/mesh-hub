@@ -10,7 +10,7 @@ One page for every Mesh Monitoring site: a signal map of all the dashboards, map
 | Path | What it is |
 |---|---|
 | `public/index.html` | The hub page (signal map, broker health, site list, live wall) |
-| `public/meshtail-banner.css`, `meshtail-logo.webp` | The Meshtail app banner above the menu on the hub page and the Embed widgets page (same HTML in both, change them together) |
+| `public/meshtail-banner.css`, `meshtail-logo.webp`, `blackout-comms-logo.webp` | The Meshtail app banner and the "Recommended Mesh Protocols & Mesh Firmware" strip above the menu on the hub page and the Embed widgets page (same HTML in both, change them together) |
 | `public/embed/index.html` | The Embed widgets page with copy-paste code |
 | `public/embed/brokers.html` | Embeddable MQTT broker health widget |
 | `public/embed/map.html` | Embeddable signal map widget |
